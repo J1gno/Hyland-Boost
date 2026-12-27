@@ -24,6 +24,49 @@ namespace HylandBoost.Core
         public static bool DetectedNoMoreTrash { get; private set; }
         public static string DetectedModsSummary { get; private set; } = "None";
 
+        // Cross-vendor GPU detection (NVIDIA, AMD, Intel)
+        public static bool IsNvidiaGpu { get; private set; }
+        public static bool IsAmdGpu { get; private set; }
+        public static bool IsIntelGpu { get; private set; }
+        public static string GpuVendorName { get; private set; } = "Unknown";
+        public static int GpuVramMb { get; private set; }
+
+        public static void DetectHardware()
+        {
+            try
+            {
+                int vid = SystemInfo.graphicsDeviceVendorID;
+                string vendor = SystemInfo.graphicsDeviceVendor ?? string.Empty;
+                string name = SystemInfo.graphicsDeviceName ?? string.Empty;
+                GpuVramMb = SystemInfo.graphicsMemorySize;
+
+                IsNvidiaGpu = vid == 0x10DE ||
+                              vendor.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("GeForce", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("GTX", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                IsAmdGpu = !IsNvidiaGpu && (vid == 0x1002 ||
+                           vendor.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           vendor.IndexOf("ATI", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                IsIntelGpu = !IsNvidiaGpu && !IsAmdGpu && (vid == 0x8086 ||
+                             vendor.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             name.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                GpuVendorName = IsNvidiaGpu ? "NVIDIA"
+                              : IsAmdGpu ? "AMD"
+                              : IsIntelGpu ? "Intel"
+                              : (string.IsNullOrEmpty(vendor) ? "Other" : vendor);
+            }
+            catch
+            {
+                GpuVendorName = "Unknown";
+            }
+        }
+
         /// <summary>
         /// True when HylandBoost optimizations are currently active and not paused by another mod.
         /// </summary>
@@ -208,13 +251,15 @@ namespace HylandBoost.Core
             if (!strictAllowlist)
                 return true;
 
-            // Strict URP/Standard allowlist: 100% instancing-safe, never breaks third-party custom shaders
+            // Strict URP/Standard + verified Schedule I shaders: 100% instancing-safe
             return name.Equals("Universal Render Pipeline/Lit", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Universal Render Pipeline/Simple Lit", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Universal Render Pipeline/Unlit", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Universal Render Pipeline/Baked Lit", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Universal Render Pipeline/Complex Lit", StringComparison.OrdinalIgnoreCase) ||
                    name.StartsWith("Universal Render Pipeline/Nature/", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("Shader Graphs/WorldspaceUV_New", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("Shader Graphs/Triplanar", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Standard", StringComparison.OrdinalIgnoreCase);
         }
     }

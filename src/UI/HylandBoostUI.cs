@@ -130,7 +130,7 @@ namespace HylandBoost.UI
         {
             bool detailed = HylandBoostConfig.ShowDetailedHud.Value;
             float w = detailed ? 320f : 235f;
-            float h = detailed ? 186f : 72f;
+            float h = detailed ? 148f : 70f;
             Rect rect = new(14f, 14f, w, h);
 
             GUI.Box(rect, GUIContent.none, _hudBoxStyle);
@@ -154,28 +154,15 @@ namespace HylandBoost.UI
                 _hudTextStyle);
             y += 18f;
 
-            if (PerformanceMonitor.RecordersSupported)
-            {
-                GUI.Label(new Rect(x, y, cw, 18f),
-                    $"Draws: <b>{PerformanceMonitor.DrawCalls}</b> | Tris: <b>{PerformanceMonitor.Triangles / 1000f:0.0}k</b> | Mem: <b>{PerformanceMonitor.TotalMemoryMb:0}MB</b>",
-                    _hudTextStyle);
-            }
-            else
-            {
-                GUI.Label(new Rect(x, y, cw, 18f),
-                    $"Heap: <b>{PerformanceMonitor.ManagedHeapMb:0}MB</b> | F9: Settings | F8: HUD",
-                    _hudTextStyle);
-            }
+            GUI.Label(new Rect(x, y, cw, 18f),
+                $"Heap: <b>{PerformanceMonitor.ManagedHeapMb:0}MB</b> | Mod: <b>{PerformanceMonitor.ModTickMs:0.00}ms</b> | {HylandBoostConfig.MenuHotkey.Value}: Menu",
+                _hudTextStyle);
 
             if (!detailed) return;
 
             y += 22f;
             GUI.Label(new Rect(x, y, cw, 18f),
-                $"Main: <b>{PerformanceMonitor.MainThreadMs:0.0}ms</b> | Render: <b>{PerformanceMonitor.RenderThreadMs:0.0}ms</b> | SetPass: <b>{PerformanceMonitor.SetPassCalls}</b>",
-                _hudTextStyle);
-            y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"<color=#90CAF9>{PerformanceMonitor.BottleneckHint}</color>",
+                $"GPU: <b>{ModCompat.GpuVendorName}</b> ({ModCompat.GpuVramMb}MB) | GC0: <b>{PerformanceMonitor.GcGen0Count}</b>",
                 _hudTextStyle);
             y += 18f;
             GUI.Label(new Rect(x, y, cw, 18f),
@@ -183,15 +170,11 @@ namespace HylandBoost.UI
                 _hudTextStyle);
             y += 18f;
             GUI.Label(new Rect(x, y, cw, 18f),
-                $"Lights: <b>{SmartCullingOptimizer.OptimizedLightsTuned}</b> | VLB Culled: <b>{SmartCullingOptimizer.VolumetricBeamsCulled}</b> | ShadCull: <b>{SmartCullingOptimizer.StaticShadowCastersCulled}/{SmartCullingOptimizer.StaticShadowCastersTotal}</b>",
-                _hudTextStyle);
-            y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"Particles Culled: <b>{SmartCullingOptimizer.ParticlesCulled}</b> | UI Culled: <b>{SmartCullingOptimizer.WorldCanvasesCulled}</b> | GC0: <b>{PerformanceMonitor.GcGen0Count}</b>",
+                $"Lights: <b>{SmartCullingOptimizer.OptimizedLightsTuned}</b> | VLB Culled: <b>{SmartCullingOptimizer.VolumetricBeamsCulled}</b> | Particles: <b>{SmartCullingOptimizer.ParticlesCulled}</b>",
                 _hudTextStyle);
             y += 18f;
             GUI.Label(new Rect(x, y, cw, 16f),
-                "<color=#7D8A97>F9: Settings | F8: Toggle HUD | Shift+F8: Compact</color>",
+                $"<color=#7D8A97>{HylandBoostConfig.MenuHotkey.Value}: Settings | {HylandBoostConfig.HudHotkey.Value}: HUD | Shift+{HylandBoostConfig.HudHotkey.Value}: Compact</color>",
                 _hudTextStyle);
         }
 
@@ -204,7 +187,7 @@ namespace HylandBoost.UI
             GUILayout.Label("<b><color=#79E2B6>HYLANDBOOST</color></b> <color=#B0BEC5>for Schedule I</color>", _headerStyle);
             GUILayout.FlexibleSpace();
             GUILayout.Label(
-                $"<color=#69F0AE><b>{PerformanceMonitor.AverageFps:0} FPS</b></color> ({PerformanceMonitor.FrameTimeMs:0.0}ms) | Draws: {PerformanceMonitor.DrawCalls}",
+                $"<color=#69F0AE><b>{PerformanceMonitor.AverageFps:0} FPS</b></color> ({PerformanceMonitor.FrameTimeMs:0.0}ms) | {ModCompat.GpuVendorName}",
                 _badgeStyle);
             if (GUILayout.Button("X", _buttonStyle, GUILayout.Width(28f), GUILayout.Height(24f)))
                 SetMenuOpen(false);
@@ -295,9 +278,9 @@ namespace HylandBoost.UI
             CycleIntRow("FPS Limit", HylandBoostConfig.TargetFps, new[] { -1, 0, 60, 90, 120, 144, 165, 240 },
                 new[] { "Default", "Unlimited", "60", "90", "120", "144", "165", "240" });
 
-            Section("URP Upscaling (AMD FSR 1.0)");
+            Section("Spatial Upscaling (FSR 1.0 - Works on NVIDIA, AMD & Intel)");
             SliderRow("Render Scale", HylandBoostConfig.RenderScale, 0.50f, 1.00f, v => $"{Mathf.RoundToInt(v * 100f)}%");
-            ToggleRow("Use AMD FSR 1.0 Upscaling (when Render Scale < 100%)", HylandBoostConfig.UseFsrUpscaling);
+            ToggleRow("Use FSR 1.0 Spatial Upscaling (when Render Scale < 100%)", HylandBoostConfig.UseFsrUpscaling);
             SliderRow("FSR Sharpness", HylandBoostConfig.FsrSharpness, 0.0f, 1.0f, v => $"{Mathf.RoundToInt(v * 100f)}%");
         }
 
@@ -399,14 +382,12 @@ namespace HylandBoost.UI
 
         private static void DrawProfilerTab()
         {
-            Section("Live Frame & Hardware Telemetry");
+            Section("Live Performance Status (Zero Background Telemetry)");
+            InfoRow("GPU Hardware", $"{SystemInfo.graphicsDeviceName} ({ModCompat.GpuVendorName}, {ModCompat.GpuVramMb} MB)");
             InfoRow("Renderer Pipeline", UrpRendererOptimizer.ActiveRendererSummary);
-            InfoRow("Bottleneck Diagnosis", PerformanceMonitor.BottleneckHint);
             InfoRow("Average / 1% Low FPS", $"{PerformanceMonitor.AverageFps:0.0} FPS / {PerformanceMonitor.OnePercentLowFps:0.0} FPS ({PerformanceMonitor.FrameTimeMs:0.00} ms)");
-            InfoRow("Main Thread / Render Thread", $"{PerformanceMonitor.MainThreadMs:0.00} ms / {PerformanceMonitor.RenderThreadMs:0.00} ms");
-            InfoRow("Draw Calls / SetPass / Batches", $"{PerformanceMonitor.DrawCalls} / {PerformanceMonitor.SetPassCalls} / {PerformanceMonitor.Batches}");
-            InfoRow("Triangles / Shadow Casters", $"{PerformanceMonitor.Triangles:N0} / {PerformanceMonitor.ShadowCasters}");
-            InfoRow("Total Used / Managed Heap", $"{PerformanceMonitor.TotalMemoryMb:0.0} MB / {PerformanceMonitor.ManagedHeapMb:0.0} MB (GC0: {PerformanceMonitor.GcGen0Count})");
+            InfoRow("HylandBoost Per-Frame Overhead", $"{PerformanceMonitor.ModTickMs:0.000} ms");
+            InfoRow("Managed Heap & GC", $"{PerformanceMonitor.ManagedHeapMb:0.0} MB (GC Gen 0/1/2: {PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count})");
 
             Section("Active HylandBoost Optimization Impact");
             InfoRow("URP Pipeline Assets Tuned", $"{UrpRendererOptimizer.LastTunedUrpAssetCount}");

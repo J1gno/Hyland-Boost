@@ -109,7 +109,7 @@ namespace HylandBoost.Config
             ActivePreset = _general.CreateEntry("ActivePreset", nameof(HylandPreset.Balanced), "Active Preset");
             ShowPerformanceHud = _general.CreateEntry("ShowPerformanceHud", true, "Show Live Performance HUD");
             ShowDetailedHud = _general.CreateEntry("ShowDetailedHud", false, "Show Detailed Telemetry in HUD");
-            EnableDebugLog = _general.CreateEntry("EnableDebugLog", true, "Write Performance Profile to UserData/HylandBoost/debug.log");
+            EnableDebugLog = _general.CreateEntry("EnableDebugLog", false, "Write Optional Debug Profile to UserData/HylandBoost/debug.log (Off by Default)");
             MenuHotkey = _general.CreateEntry("MenuHotkey", "F9", "HylandBoost Menu Hotkey (e.g. F9, F7, None)");
             HudHotkey = _general.CreateEntry("HudHotkey", "F8", "Performance HUD Hotkey (e.g. F8, F6, None)");
             CyclePresetHotkey = _general.CreateEntry("CyclePresetHotkey", "F10", "Cycle Preset Hotkey (e.g. F10, None)");
@@ -142,7 +142,7 @@ namespace HylandBoost.Config
             EnableGodRays = _renderer.CreateEntry("EnableGodRays", true, "Enable God Rays");
             EnableBeautify = _renderer.CreateEntry("EnableBeautify", true, "Enable Beautify Post-Processing");
             EnableBloom = _renderer.CreateEntry("EnableBloom", true, "Enable Bloom");
-            EnableDepthOfField = _renderer.CreateEntry("EnableDepthOfField", true, "Enable Depth of Field");
+            EnableDepthOfField = _renderer.CreateEntry("EnableDepthOfField", false, "Enable Depth of Field (Off by Default)");
             EnableChromaticAberration = _renderer.CreateEntry("EnableChromaticAberration", true, "Enable Chromatic Aberration");
             EnableVignette = _renderer.CreateEntry("EnableVignette", true, "Enable Vignette");
 
@@ -219,7 +219,7 @@ namespace HylandBoost.Config
                     EnableGodRays.Value = true;
                     EnableBeautify.Value = true;
                     EnableBloom.Value = true;
-                    EnableDepthOfField.Value = true;
+                    EnableDepthOfField.Value = false;
                     EnableChromaticAberration.Value = false;
                     EnableVignette.Value = true;
 
@@ -282,7 +282,7 @@ namespace HylandBoost.Config
                     EnableGodRays.Value = true;
                     EnableBeautify.Value = true;
                     EnableBloom.Value = true;
-                    EnableDepthOfField.Value = true;
+                    EnableDepthOfField.Value = false;
                     EnableChromaticAberration.Value = false;
                     EnableVignette.Value = true;
 

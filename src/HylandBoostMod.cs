@@ -9,6 +9,7 @@ using HylandBoost.Profiling;
 using HylandBoost.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 [assembly: MelonInfo(typeof(HylandBoostMod), "HylandBoost", "1.0.0", "J1gno", "https://github.com/J1gno/Hyland-Boost")]
 [assembly: MelonGame("TVGS", "Schedule I")]
@@ -26,24 +27,26 @@ namespace HylandBoost
         public override void OnInitializeMelon()
         {
             HylandBoostConfig.Initialize();
-            PerformanceMonitor.Initialize();
+            ModCompat.DetectHardware();
             CpuAndMemoryOptimizer.InstallPatches(HarmonyInstance);
             ModCompat.DetectInstalledMods();
             DebugProfilerLogger.Initialize();
             _initialized = true;
 
             LoggerInstance.Msg("==================================================");
-            LoggerInstance.Msg(" HylandBoost v1.0.0 for Schedule I (IL2CPP / URP) Loaded");
+            LoggerInstance.Msg($" HylandBoost v1.0.0 for Schedule I ({ModCompat.GpuVendorName} / IL2CPP / URP)");
             LoggerInstance.Msg($" Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Settings | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Cycle Preset");
-            LoggerInstance.Msg($" Profile Log: {DebugProfilerLogger.LogFilePath}");
             LoggerInstance.Msg(" Safe to remove mid-save (zero save-file data written)");
             LoggerInstance.Msg("==================================================");
         }
 
         public override void OnPreferencesSaved()
         {
-            // Sync live when user edits HylandBoost settings in ModManagerPlus or external config tools
+            // Sync live when user edits HylandBoost settings in ModManagerPlus or external config tools.
+            // Skip early startup saves before the game reaches Menu/Main.
             if (!_initialized || HylandBoostConfig.IsSavingInternally) return;
+            string scene = SceneManager.GetActiveScene().name ?? string.Empty;
+            if (scene.Length == 0 || scene.Equals("Bootstrap", StringComparison.OrdinalIgnoreCase)) return;
             ApplyAllOptimizations();
         }
 
@@ -58,7 +61,6 @@ namespace HylandBoost
                 CpuAndMemoryOptimizer.RestoreVanilla();
                 CpuAndMemoryOptimizer.UninstallPatches(HarmonyInstance);
                 DebugProfilerLogger.Shutdown();
-                PerformanceMonitor.Shutdown();
             }
             catch { }
         }
@@ -78,7 +80,10 @@ namespace HylandBoost
 
         public override void OnUpdate()
         {
-            PerformanceMonitor.Tick();
+            bool needMetrics = HylandBoostConfig.ShowPerformanceHud.Value ||
+                               HylandBoostUI.IsMenuOpen ||
+                               HylandBoostConfig.EnableDebugLog.Value;
+            PerformanceMonitor.Tick(needMetrics);
             HandleHotkeys();
 
             float now = Time.realtimeSinceStartup;
@@ -91,11 +96,14 @@ namespace HylandBoost
 
             if (ModCompat.IsModActive)
             {
-                _tickStopwatch.Restart();
+                if (needMetrics) _tickStopwatch.Restart();
                 BatchingAndInstancingOptimizer.Tick();
                 SmartCullingOptimizer.Tick();
-                _tickStopwatch.Stop();
-                PerformanceMonitor.ModTickMs = (float)_tickStopwatch.Elapsed.TotalMilliseconds;
+                if (needMetrics)
+                {
+                    _tickStopwatch.Stop();
+                    PerformanceMonitor.ModTickMs = (float)_tickStopwatch.Elapsed.TotalMilliseconds;
+                }
 
                 // Lightweight periodic sync so dynamic game events don't re-enable disabled post-processing
                 if (now >= _nextPostProcessSyncTime)
@@ -104,12 +112,13 @@ namespace HylandBoost
                     UrpRendererOptimizer.ApplyPostProcessingAndFeatures();
                 }
             }
-            else
+            else if (needMetrics)
             {
                 PerformanceMonitor.ModTickMs = 0f;
             }
 
-            DebugProfilerLogger.Tick();
+            if (HylandBoostConfig.EnableDebugLog.Value)
+                DebugProfilerLogger.Tick();
         }
 
         public override void OnGUI()
@@ -120,7 +129,6 @@ namespace HylandBoost
         public override void OnApplicationQuit()
         {
             DebugProfilerLogger.Shutdown();
-            PerformanceMonitor.Shutdown();
             HylandBoostConfig.Save();
         }
 

@@ -30,11 +30,16 @@ namespace HylandBoost.Modules
         public static int StaticShadowCastersTotal { get; private set; }
         public static int StaticShadowCastersCulled { get; private set; }
 
-        private static VolumetricLightBeamSD[] _vlbSd = Array.Empty<VolumetricLightBeamSD>();
-        private static VolumetricLightBeamHD[] _vlbHd = Array.Empty<VolumetricLightBeamHD>();
+        private struct CachedBeamSd { public VolumetricLightBeamSD Beam; public Transform Transform; public int Id; }
+        private struct CachedBeamHd { public VolumetricLightBeamHD Beam; public Transform Transform; public int Id; }
+        private struct CachedParticle { public ParticleSystem Ps; public ParticleSystemRenderer Renderer; public Transform Transform; public int Id; }
+        private struct CachedCanvas { public Canvas Canvas; public Transform Transform; public int Id; }
+
+        private static CachedBeamSd[] _vlbSd = Array.Empty<CachedBeamSd>();
+        private static CachedBeamHd[] _vlbHd = Array.Empty<CachedBeamHd>();
         private static VolumetricDustParticles[] _vlbDust = Array.Empty<VolumetricDustParticles>();
-        private static ParticleSystem[] _particles = Array.Empty<ParticleSystem>();
-        private static readonly List<Canvas> _worldCanvases = new();
+        private static CachedParticle[] _particles = Array.Empty<CachedParticle>();
+        private static CachedCanvas[] _worldCanvases = Array.Empty<CachedCanvas>();
 
         private static readonly HashSet<int> _culledByModParticles = new();
         private static readonly HashSet<int> _culledByModCanvases = new();
@@ -44,18 +49,23 @@ namespace HylandBoost.Modules
         private static int _vlbCursor;
         private static int _particleCursor;
         private static int _canvasCursor;
+        private static bool _cachesBuilt;
         private static float _nextCacheRefreshTime;
         private static float _nextStaticSyncTime;
+        private static Camera _cachedMainCamera;
+        private static Transform _cachedMainCamTransform;
 
-        private const int DynamicCullBudgetPerFrame = 36;
+        private const int DynamicCullBudgetPerFrame = 24;
 
         public static void OnSceneLoaded()
         {
-            _vlbSd = Array.Empty<VolumetricLightBeamSD>();
-            _vlbHd = Array.Empty<VolumetricLightBeamHD>();
+            _vlbSd = Array.Empty<CachedBeamSd>();
+            _vlbHd = Array.Empty<CachedBeamHd>();
             _vlbDust = Array.Empty<VolumetricDustParticles>();
-            _particles = Array.Empty<ParticleSystem>();
-            _worldCanvases.Clear();
+            _particles = Array.Empty<CachedParticle>();
+            _worldCanvases = Array.Empty<CachedCanvas>();
+            _cachedMainCamera = null;
+            _cachedMainCamTransform = null;
 
             _culledByModParticles.Clear();
             _culledByModCanvases.Clear();
@@ -65,8 +75,9 @@ namespace HylandBoost.Modules
             _vlbCursor = 0;
             _particleCursor = 0;
             _canvasCursor = 0;
-            _nextCacheRefreshTime = Time.realtimeSinceStartup + 2.5f;
-            _nextStaticSyncTime = Time.realtimeSinceStartup + 1.5f;
+            _cachesBuilt = false;
+            _nextCacheRefreshTime = Time.realtimeSinceStartup + 3.0f;
+            _nextStaticSyncTime = Time.realtimeSinceStartup + 2.0f;
         }
 
         public static void ApplyAll()
@@ -350,45 +361,83 @@ namespace HylandBoost.Modules
                 var sd = UnityEngine.Object.FindObjectsByType<VolumetricLightBeamSD>(
                     FindObjectsInactive.Include,
                     FindObjectsSortMode.None);
-                _vlbSd = sd != null ? (VolumetricLightBeamSD[])sd : Array.Empty<VolumetricLightBeamSD>();
+                var sdList = new List<CachedBeamSd>(sd?.Length ?? 0);
+                if (sd != null)
+                {
+                    for (int i = 0; i < sd.Length; i++)
+                    {
+                        var b = sd[i];
+                        if (UnitySafe.IsAlive(b) && !ModCompat.IsExcluded(b))
+                            sdList.Add(new CachedBeamSd { Beam = b, Transform = b.transform, Id = b.GetInstanceID() });
+                    }
+                }
+                _vlbSd = sdList.ToArray();
 
                 var hd = UnityEngine.Object.FindObjectsByType<VolumetricLightBeamHD>(
                     FindObjectsInactive.Include,
                     FindObjectsSortMode.None);
-                _vlbHd = hd != null ? (VolumetricLightBeamHD[])hd : Array.Empty<VolumetricLightBeamHD>();
+                var hdList = new List<CachedBeamHd>(hd?.Length ?? 0);
+                if (hd != null)
+                {
+                    for (int i = 0; i < hd.Length; i++)
+                    {
+                        var b = hd[i];
+                        if (UnitySafe.IsAlive(b) && !ModCompat.IsExcluded(b))
+                            hdList.Add(new CachedBeamHd { Beam = b, Transform = b.transform, Id = b.GetInstanceID() });
+                    }
+                }
+                _vlbHd = hdList.ToArray();
 
                 var dust = UnityEngine.Object.FindObjectsByType<VolumetricDustParticles>(
                     FindObjectsInactive.Include,
                     FindObjectsSortMode.None);
                 _vlbDust = dust != null ? (VolumetricDustParticles[])dust : Array.Empty<VolumetricDustParticles>();
 
+                Transform localPlayerRoot = UnitySafe.IsAlive(Player.Local) ? Player.Local.transform : null;
                 var ps = UnityEngine.Object.FindObjectsByType<ParticleSystem>(
                     FindObjectsInactive.Exclude,
                     FindObjectsSortMode.None);
-                _particles = ps != null ? (ParticleSystem[])ps : Array.Empty<ParticleSystem>();
+                var psList = new List<CachedParticle>(ps?.Length ?? 0);
+                if (ps != null)
+                {
+                    for (int i = 0; i < ps.Length; i++)
+                    {
+                        var p = ps[i];
+                        if (!UnitySafe.IsAlive(p) || ModCompat.IsExcluded(p)) continue;
+                        var tf = p.transform;
+                        if (UnitySafe.IsAlive(localPlayerRoot) && tf.IsChildOf(localPlayerRoot)) continue;
+                        var rend = p.GetComponent<ParticleSystemRenderer>();
+                        if (!UnitySafe.IsAlive(rend)) continue;
+                        psList.Add(new CachedParticle { Ps = p, Renderer = rend, Transform = tf, Id = p.GetInstanceID() });
+                    }
+                }
+                _particles = psList.ToArray();
 
-                _worldCanvases.Clear();
                 var canvases = UnityEngine.Object.FindObjectsByType<Canvas>(
                     FindObjectsInactive.Exclude,
                     FindObjectsSortMode.None);
+                var cList = new List<CachedCanvas>(32);
                 if (canvases != null)
                 {
                     for (int i = 0; i < canvases.Length; i++)
                     {
                         var c = canvases[i];
                         if (ModCompat.IsSafeToCullWorldCanvas(c))
-                            _worldCanvases.Add(c);
+                            cList.Add(new CachedCanvas { Canvas = c, Transform = c.transform, Id = c.GetInstanceID() });
                     }
                 }
+                _worldCanvases = cList.ToArray();
 
                 _vlbCursor = 0;
                 _particleCursor = 0;
                 _canvasCursor = 0;
-                _nextCacheRefreshTime = Time.realtimeSinceStartup + 12f;
+                _cachesBuilt = true;
+                // Only refresh periodically on a very long interval to avoid FindObjectsByType hitches
+                _nextCacheRefreshTime = Time.realtimeSinceStartup + 180f;
             }
             catch
             {
-                _nextCacheRefreshTime = Time.realtimeSinceStartup + 20f;
+                _nextCacheRefreshTime = Time.realtimeSinceStartup + 180f;
             }
         }
 
@@ -442,15 +491,20 @@ namespace HylandBoost.Modules
                 catch { }
             }
 
-            if (now >= _nextCacheRefreshTime)
+            if (!_cachesBuilt && now >= _nextCacheRefreshTime)
             {
                 RefreshDynamicCaches();
                 ApplyVolumetricDustStatic();
             }
 
-            Camera cam = Camera.main;
-            if (!UnitySafe.IsAlive(cam)) return;
-            Vector3 camPos = cam.transform.position;
+            if (!UnitySafe.IsAlive(_cachedMainCamera) || !UnitySafe.IsAlive(_cachedMainCamTransform))
+            {
+                _cachedMainCamera = Camera.main;
+                _cachedMainCamTransform = UnitySafe.IsAlive(_cachedMainCamera) ? _cachedMainCamera.transform : null;
+                if (!UnitySafe.IsAlive(_cachedMainCamTransform)) return;
+            }
+
+            Vector3 camPos = _cachedMainCamTransform.position;
 
             TickVolumetricBeams(camPos);
             TickParticles(camPos);
@@ -474,42 +528,40 @@ namespace HylandBoost.Modules
                 int idx = (_vlbCursor + s) % total;
                 if (idx < sdCount)
                 {
-                    var b = _vlbSd[idx];
-                    if (!UnitySafe.IsAlive(b)) continue;
-                    int id = b.GetInstanceID();
-                    bool shouldCull = forceDisable || (b.transform.position - camPos).sqrMagnitude > maxDistSqr;
+                    var item = _vlbSd[idx];
+                    if (!UnitySafe.IsAlive(item.Beam) || !UnitySafe.IsAlive(item.Transform)) continue;
+                    bool shouldCull = forceDisable || (item.Transform.position - camPos).sqrMagnitude > maxDistSqr;
 
                     if (shouldCull)
                     {
-                        if (b.enabled)
+                        if (item.Beam.enabled)
                         {
-                            b.enabled = false;
-                            _culledByModVlbSd.Add(id);
+                            item.Beam.enabled = false;
+                            _culledByModVlbSd.Add(item.Id);
                         }
                     }
-                    else if (_culledByModVlbSd.Remove(id))
+                    else if (_culledByModVlbSd.Remove(item.Id))
                     {
-                        b.enabled = true;
+                        item.Beam.enabled = true;
                     }
                 }
                 else
                 {
-                    var b = _vlbHd[idx - sdCount];
-                    if (!UnitySafe.IsAlive(b)) continue;
-                    int id = b.GetInstanceID();
-                    bool shouldCull = forceDisable || (b.transform.position - camPos).sqrMagnitude > maxDistSqr;
+                    var item = _vlbHd[idx - sdCount];
+                    if (!UnitySafe.IsAlive(item.Beam) || !UnitySafe.IsAlive(item.Transform)) continue;
+                    bool shouldCull = forceDisable || (item.Transform.position - camPos).sqrMagnitude > maxDistSqr;
 
                     if (shouldCull)
                     {
-                        if (b.enabled)
+                        if (item.Beam.enabled)
                         {
-                            b.enabled = false;
-                            _culledByModVlbHd.Add(id);
+                            item.Beam.enabled = false;
+                            _culledByModVlbHd.Add(item.Id);
                         }
                     }
-                    else if (_culledByModVlbHd.Remove(id))
+                    else if (_culledByModVlbHd.Remove(item.Id))
                     {
-                        b.enabled = true;
+                        item.Beam.enabled = true;
                     }
                 }
             }
@@ -527,32 +579,25 @@ namespace HylandBoost.Modules
             float maxDistSqr = maxDist * maxDist;
             int steps = Math.Min(DynamicCullBudgetPerFrame, total);
 
-            Transform localPlayerRoot = UnitySafe.IsAlive(Player.Local) ? Player.Local.transform : null;
-
             for (int s = 0; s < steps; s++)
             {
                 int idx = (_particleCursor + s) % total;
-                var ps = _particles[idx];
-                if (!UnitySafe.IsAlive(ps) || ModCompat.IsExcluded(ps)) continue;
-                if (UnitySafe.IsAlive(localPlayerRoot) && ps.transform.IsChildOf(localPlayerRoot)) continue;
+                var item = _particles[idx];
+                if (!UnitySafe.IsAlive(item.Renderer) || !UnitySafe.IsAlive(item.Transform)) continue;
 
-                var rend = ps.GetComponent<ParticleSystemRenderer>();
-                if (!UnitySafe.IsAlive(rend)) continue;
-
-                int id = ps.GetInstanceID();
-                bool tooFar = (ps.transform.position - camPos).sqrMagnitude > maxDistSqr;
+                bool tooFar = (item.Transform.position - camPos).sqrMagnitude > maxDistSqr;
 
                 if (tooFar)
                 {
-                    if (rend.enabled)
+                    if (item.Renderer.enabled)
                     {
-                        rend.enabled = false;
-                        _culledByModParticles.Add(id);
+                        item.Renderer.enabled = false;
+                        _culledByModParticles.Add(item.Id);
                     }
                 }
-                else if (_culledByModParticles.Remove(id))
+                else if (_culledByModParticles.Remove(item.Id))
                 {
-                    rend.enabled = true;
+                    item.Renderer.enabled = true;
                 }
             }
 
@@ -562,7 +607,7 @@ namespace HylandBoost.Modules
 
         private static void TickWorldCanvases(Vector3 camPos)
         {
-            int total = _worldCanvases.Count;
+            int total = _worldCanvases.Length;
             if (total == 0) { WorldCanvasesCulled = 0; return; }
 
             float maxDist = Mathf.Clamp(HylandBoostConfig.WorldCanvasCullDistance.Value, 8f, 120f);
@@ -572,23 +617,22 @@ namespace HylandBoost.Modules
             for (int s = 0; s < steps; s++)
             {
                 int idx = (_canvasCursor + s) % total;
-                var c = _worldCanvases[idx];
-                if (!UnitySafe.IsAlive(c)) continue;
+                var item = _worldCanvases[idx];
+                if (!UnitySafe.IsAlive(item.Canvas) || !UnitySafe.IsAlive(item.Transform)) continue;
 
-                int id = c.GetInstanceID();
-                bool tooFar = (c.transform.position - camPos).sqrMagnitude > maxDistSqr;
+                bool tooFar = (item.Transform.position - camPos).sqrMagnitude > maxDistSqr;
 
                 if (tooFar)
                 {
-                    if (c.enabled)
+                    if (item.Canvas.enabled)
                     {
-                        c.enabled = false;
-                        _culledByModCanvases.Add(id);
+                        item.Canvas.enabled = false;
+                        _culledByModCanvases.Add(item.Id);
                     }
                 }
-                else if (_culledByModCanvases.Remove(id))
+                else if (_culledByModCanvases.Remove(item.Id))
                 {
-                    c.enabled = true;
+                    item.Canvas.enabled = true;
                 }
             }
 
@@ -678,30 +722,24 @@ namespace HylandBoost.Modules
 
                 // Restore VLB, Particles, World Canvases
                 for (int i = 0; i < _vlbSd.Length; i++)
-                    if (UnitySafe.IsAlive(_vlbSd[i]) && _culledByModVlbSd.Contains(_vlbSd[i].GetInstanceID()))
-                        _vlbSd[i].enabled = true;
+                    if (UnitySafe.IsAlive(_vlbSd[i].Beam) && _culledByModVlbSd.Contains(_vlbSd[i].Id))
+                        _vlbSd[i].Beam.enabled = true;
 
                 for (int i = 0; i < _vlbHd.Length; i++)
-                    if (UnitySafe.IsAlive(_vlbHd[i]) && _culledByModVlbHd.Contains(_vlbHd[i].GetInstanceID()))
-                        _vlbHd[i].enabled = true;
+                    if (UnitySafe.IsAlive(_vlbHd[i].Beam) && _culledByModVlbHd.Contains(_vlbHd[i].Id))
+                        _vlbHd[i].Beam.enabled = true;
 
                 for (int i = 0; i < _vlbDust.Length; i++)
                     if (UnitySafe.IsAlive(_vlbDust[i]))
                         _vlbDust[i].enabled = true;
 
                 for (int i = 0; i < _particles.Length; i++)
-                {
-                    var ps = _particles[i];
-                    if (UnitySafe.IsAlive(ps) && _culledByModParticles.Contains(ps.GetInstanceID()))
-                    {
-                        var r = ps.GetComponent<ParticleSystemRenderer>();
-                        if (UnitySafe.IsAlive(r)) r.enabled = true;
-                    }
-                }
+                    if (UnitySafe.IsAlive(_particles[i].Renderer) && _culledByModParticles.Contains(_particles[i].Id))
+                        _particles[i].Renderer.enabled = true;
 
-                for (int i = 0; i < _worldCanvases.Count; i++)
-                    if (UnitySafe.IsAlive(_worldCanvases[i]) && _culledByModCanvases.Contains(_worldCanvases[i].GetInstanceID()))
-                        _worldCanvases[i].enabled = true;
+                for (int i = 0; i < _worldCanvases.Length; i++)
+                    if (UnitySafe.IsAlive(_worldCanvases[i].Canvas) && _culledByModCanvases.Contains(_worldCanvases[i].Id))
+                        _worldCanvases[i].Canvas.enabled = true;
 
                 _culledByModVlbSd.Clear();
                 _culledByModVlbHd.Clear();

@@ -63,9 +63,10 @@ namespace HylandBoost.Modules
                     GarbageCollector.incrementalTimeSliceNanoseconds = (ulong)(ms * 1_000_000.0);
                 }
 
-                // 2. Async asset/texture upload smoothing
+                // 2. Async asset/texture upload smoothing (VRAM-aware for 4GB-24GB NVIDIA/AMD/Intel GPUs)
                 QualitySettings.asyncUploadTimeSlice = Mathf.Clamp(HylandBoostConfig.AsyncUploadTimeSliceMs.Value, 1, 12);
-                QualitySettings.asyncUploadBufferSize = Mathf.Clamp(HylandBoostConfig.AsyncUploadBufferMb.Value, 4, 64);
+                int maxBuf = (ModCompat.GpuVramMb > 0 && ModCompat.GpuVramMb <= 4200) ? 8 : 64;
+                QualitySettings.asyncUploadBufferSize = Mathf.Clamp(HylandBoostConfig.AsyncUploadBufferMb.Value, 4, maxBuf);
                 QualitySettings.asyncUploadPersistentBuffer = true;
 
                 // 3. Physics overhead tuning
@@ -156,6 +157,24 @@ namespace HylandBoost.Modules
             {
                 _suppressReentrant = true;
                 SmartCullingOptimizer.ApplyCameraCulling(__instance);
+            }
+            catch { }
+            finally
+            {
+                _suppressReentrant = false;
+            }
+        }
+
+        [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.ApplyAASettings))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        private static void OnApplyAASettingsPostfix()
+        {
+            if (_suppressReentrant || !ModCompat.IsModActive) return;
+            try
+            {
+                _suppressReentrant = true;
+                UrpRendererOptimizer.ApplyCameras();
             }
             catch { }
             finally

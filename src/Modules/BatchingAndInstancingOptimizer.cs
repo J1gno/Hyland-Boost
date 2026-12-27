@@ -22,8 +22,9 @@ namespace HylandBoost.Modules
         private static readonly HashSet<int> _processedMaterials = new();
         private static MeshRenderer[] _pendingRenderers = Array.Empty<MeshRenderer>();
         private static int _cursor;
-        private static float _nextRescanTime;
-        private const int RenderersPerFrameBudget = 96;
+        private static bool _initialScanPending;
+        private static float _initialScanTime;
+        private const int RenderersPerFrameBudget = 48;
 
         public static void OnSceneLoaded()
         {
@@ -32,13 +33,15 @@ namespace HylandBoost.Modules
             InstancedMaterialsBoosted = 0;
             SmallPropShadowsStripped = 0;
             ScannedRendererCount = 0;
-            _nextRescanTime = Time.realtimeSinceStartup + 2.0f;
+            _initialScanPending = true;
+            _initialScanTime = Time.realtimeSinceStartup + 2.5f;
         }
 
         public static void TriggerRescan()
         {
             try
             {
+                _initialScanPending = false;
                 var found = UnityEngine.Object.FindObjectsByType<MeshRenderer>(
                     FindObjectsInactive.Exclude,
                     FindObjectsSortMode.None);
@@ -47,12 +50,11 @@ namespace HylandBoost.Modules
                 _cursor = 0;
                 ScannedRendererCount = _pendingRenderers.Length;
                 SmallPropShadowsStripped = 0;
-                _nextRescanTime = Time.realtimeSinceStartup + 20f;
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[HylandBoost:Batching] Rescan failed: {ex.Message}");
-                _nextRescanTime = Time.realtimeSinceStartup + 30f;
+                _pendingRenderers = Array.Empty<MeshRenderer>();
             }
         }
 
@@ -98,10 +100,18 @@ namespace HylandBoost.Modules
         {
             if (!ModCompat.IsModActive) return;
 
+            if (_initialScanPending)
+            {
+                if (Time.realtimeSinceStartup >= _initialScanTime)
+                    TriggerRescan();
+                return;
+            }
+
+            // One-time scene pass finished -> zero steady-state per-frame cost (no periodic 150ms rescan hitches!)
             if (_cursor >= _pendingRenderers.Length)
             {
-                if (Time.realtimeSinceStartup >= _nextRescanTime)
-                    TriggerRescan();
+                if (_pendingRenderers.Length > 0)
+                    _pendingRenderers = Array.Empty<MeshRenderer>();
                 return;
             }
 

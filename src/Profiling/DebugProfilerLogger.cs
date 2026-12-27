@@ -146,11 +146,10 @@ namespace HylandBoost.Profiling
             sb.AppendLine($"OS:          {SystemInfo.operatingSystem}");
             sb.AppendLine($"CPU:         {SystemInfo.processorType} ({SystemInfo.processorCount} logical cores @ {SystemInfo.processorFrequency} MHz)");
             sb.AppendLine($"RAM:         {SystemInfo.systemMemorySize} MB");
-            sb.AppendLine($"GPU:         {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsMemorySize} MB VRAM) | API: {SystemInfo.graphicsDeviceType}");
+            sb.AppendLine($"GPU:         {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsMemorySize} MB VRAM) | Vendor: {ModCompat.GpuVendorName} | API: {SystemInfo.graphicsDeviceType}");
             sb.AppendLine($"Display:     {Screen.width}x{Screen.height} | FullScreenMode: {Screen.fullScreenMode} | VSync: {QualitySettings.vSyncCount} | TargetFPS: {Application.targetFrameRate}");
             sb.AppendLine($"Unity:       {Application.unityVersion} | GameVersion: {Application.version}");
             sb.AppendLine($"Mods Compat: {ModCompat.DetectedModsSummary}");
-            sb.AppendLine($"Recorders:   {PerformanceMonitor.GetRecorderValiditySummary()}");
             sb.AppendLine($"Preset:      {HylandBoostConfig.ActivePreset.Value} (ModEnabled={HylandBoostConfig.ModEnabled.Value})");
             sb.AppendLine("======================================================================");
             WriteRaw(sb.ToString());
@@ -165,10 +164,8 @@ namespace HylandBoost.Profiling
             string line =
                 $"[{tag}] Scene={scene} | Preset={HylandBoostConfig.ActivePreset.Value} | " +
                 $"FPS={PerformanceMonitor.AverageFps:0.0} (1%Low={PerformanceMonitor.OnePercentLowFps:0.0}, Avg={PerformanceMonitor.FrameTimeMs:0.00}ms, SpikeMax={PerformanceMonitor.WindowMaxFrameMs:0.0}ms) | " +
-                $"Main={PerformanceMonitor.MainThreadMs:0.00}ms Render={PerformanceMonitor.RenderThreadMs:0.00}ms ModTick={PerformanceMonitor.ModTickMs:0.000}ms | " +
-                $"Draws={PerformanceMonitor.DrawCalls} SetPass={PerformanceMonitor.SetPassCalls} Batches={PerformanceMonitor.Batches} Tris={PerformanceMonitor.Triangles} ShadCast={PerformanceMonitor.ShadowCasters} | " +
-                $"Mem={PerformanceMonitor.TotalMemoryMb:0}MB Heap={PerformanceMonitor.ManagedHeapMb:0}MB GC=({PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count}) | " +
-                $"Hint={PerformanceMonitor.BottleneckHint}";
+                $"ModTick={PerformanceMonitor.ModTickMs:0.000}ms | " +
+                $"Heap={PerformanceMonitor.ManagedHeapMb:0}MB GC=({PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count})";
 
             WriteLine(line);
             PerformanceMonitor.ResetWindowSpike();
@@ -189,10 +186,8 @@ namespace HylandBoost.Profiling
                 sb.AppendLine();
                 sb.AppendLine($"==================== FULL PROFILE SNAPSHOT ({trigger}) @ {DateTime.Now:HH:mm:ss} ====================");
                 sb.AppendLine($"Scene: {scene} | ActivePreset: {HylandBoostConfig.ActivePreset.Value} | ModEnabled: {ModCompat.IsModActive}");
-                sb.AppendLine($"FPS: {PerformanceMonitor.AverageFps:0.0} | 1% Low: {PerformanceMonitor.OnePercentLowFps:0.0} | Frame: {PerformanceMonitor.FrameTimeMs:0.00}ms | WindowMaxSpike: {PerformanceMonitor.WindowMaxFrameMs:0.0}ms");
-                sb.AppendLine($"Threads: Main={PerformanceMonitor.MainThreadMs:0.00}ms | Render={PerformanceMonitor.RenderThreadMs:0.00}ms | ModTick={PerformanceMonitor.ModTickMs:0.000}ms | Hint: {PerformanceMonitor.BottleneckHint}");
-                sb.AppendLine($"Render Counters: Draws={PerformanceMonitor.DrawCalls} | SetPass={PerformanceMonitor.SetPassCalls} | Batches={PerformanceMonitor.Batches} | Tris={PerformanceMonitor.Triangles:N0} | ShadowCasters={PerformanceMonitor.ShadowCasters}");
-                sb.AppendLine($"Memory & GC: Total={PerformanceMonitor.TotalMemoryMb:0.0}MB | ManagedHeap={PerformanceMonitor.ManagedHeapMb:0.0}MB | GC(0/1/2)={PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count}");
+                sb.AppendLine($"FPS: {PerformanceMonitor.AverageFps:0.0} | 1% Low: {PerformanceMonitor.OnePercentLowFps:0.0} | Frame: {PerformanceMonitor.FrameTimeMs:0.00}ms | WindowMaxSpike: {PerformanceMonitor.WindowMaxFrameMs:0.0}ms | ModTick: {PerformanceMonitor.ModTickMs:0.000}ms");
+                sb.AppendLine($"Memory & GC: ManagedHeap={PerformanceMonitor.ManagedHeapMb:0.0}MB | GC(0/1/2)={PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count}");
 
                 // 1. Active URP Asset & QualitySettings
                 sb.AppendLine("--- URP & QUALITY ---");

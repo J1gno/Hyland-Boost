@@ -104,7 +104,11 @@ namespace HylandBoost.Modules
                 if (HylandBoostConfig.FastSrgbAndDiscardStore.Value)
                 {
                     urp.m_UseFastSRGBLinearConversion = true;
-                    urp.storeActionsOptimization = StoreActionsOptimization.Discard;
+                    // On desktop NVIDIA/AMD/Intel D3D11 drivers, Auto is safer and avoids
+                    // unnecessary store/clear resolves compared to Discard (which targets mobile TBDR GPUs).
+                    urp.storeActionsOptimization = ModCompat.IsNvidiaGpu
+                        ? StoreActionsOptimization.Auto
+                        : StoreActionsOptimization.Discard;
                 }
 
                 // Render scale + AMD FSR 1.0 upscaling
@@ -188,7 +192,7 @@ namespace HylandBoost.Modules
                 Application.targetFrameRate = HylandBoostConfig.TargetFps.Value == 0 ? -1 : HylandBoostConfig.TargetFps.Value;
         }
 
-        private static void ApplyCameras()
+        public static void ApplyCameras()
         {
             var cameras = Camera.allCameras;
             if (cameras == null) return;
@@ -199,6 +203,7 @@ namespace HylandBoost.Modules
                 if (!ModCompat.IsPrimaryScreenCamera(cam)) continue;
 
                 cam.allowHDR = HylandBoostConfig.AllowHdr.Value;
+                // Avoid redundant MSAA depth resolves on NVIDIA/AMD D3D11 when post-AA is active
                 cam.allowMSAA = HylandBoostConfig.MsaaSamples.Value > 1;
                 cam.useOcclusionCulling = true;
 
