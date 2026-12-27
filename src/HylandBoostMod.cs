@@ -136,6 +136,8 @@ namespace HylandBoost
         {
             try
             {
+                DebugProfilerLogger.SyncEnabledState();
+
                 if (!ModCompat.IsModActive)
                 {
                     UrpRendererOptimizer.RestoreVanilla();

@@ -402,14 +402,33 @@ namespace HylandBoost.UI
             InfoRow("Detected Mod Coexistence", ModCompat.DetectedModsSummary);
             InfoRow("Mid-Save Removal Safety", "100% Safe (Zero Save-File Writes)");
 
-            Section("Debug Profile Log (UserData/HylandBoost/debug.log)");
-            InfoRow("Log Path", string.IsNullOrEmpty(DebugProfilerLogger.LogFilePath) ? "Not initialized" : DebugProfilerLogger.LogFilePath);
-            InfoRow("Snapshots Written", $"{DebugProfilerLogger.SnapshotCount} (Last: {DebugProfilerLogger.LastSnapshotTime})");
-            GUILayout.Space(4f);
+            Section("Troubleshooting Debug Log (Opt-In)");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Dump Full Scene Profile Now", _accentButtonStyle, GUILayout.Width(220f), GUILayout.Height(26f)))
-                DebugProfilerLogger.DumpFullProfile("MANUAL_UI");
+            GUILayout.Label("Enable Troubleshooting Debug Log", _labelStyle);
+            GUILayout.FlexibleSpace();
+            bool dbgOn = HylandBoostConfig.EnableDebugLog.Value;
+            if (GUILayout.Button(dbgOn ? "ON" : "OFF", dbgOn ? _accentButtonStyle : _buttonStyle, GUILayout.Width(76f), GUILayout.Height(22f)))
+            {
+                HylandBoostConfig.EnableDebugLog.Value = !dbgOn;
+                DebugProfilerLogger.SyncEnabledState();
+                HylandBoostConfig.Save();
+            }
             GUILayout.EndHorizontal();
+
+            if (HylandBoostConfig.EnableDebugLog.Value)
+            {
+                InfoRow("Log Path", string.IsNullOrEmpty(DebugProfilerLogger.LogFilePath) ? "UserData/HylandBoost/debug.log" : DebugProfilerLogger.LogFilePath);
+                InfoRow("Snapshots Written", $"{DebugProfilerLogger.SnapshotCount} (Last: {DebugProfilerLogger.LastSnapshotTime})");
+                GUILayout.Space(4f);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Dump Troubleshooting Profile Now", _accentButtonStyle, GUILayout.Width(240f), GUILayout.Height(26f)))
+                    DebugProfilerLogger.DumpFullProfile("MANUAL_UI");
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUILayout.Label("<color=#90A4AE>Disabled (zero disk I/O). Turn ON only when creating a debug.log for troubleshooting.</color>", _labelStyle);
+            }
         }
 
         // --- Reusable UI Controls ---

@@ -25,9 +25,8 @@ using UnityGraphicsSettings = UnityEngine.Rendering.GraphicsSettings;
 namespace HylandBoost.Profiling
 {
     /// <summary>
-    /// Writes detailed hardware, Unity ProfilerRecorder, URP pipeline, shader, lighting,
-    /// entity, and frame-spike telemetry to UserData/HylandBoost/debug.log for offline bottleneck analysis.
-    /// Zero save-file writes; overwritten cleanly on each game launch.
+    /// Strictly opt-in troubleshooting logger (UserData/HylandBoost/debug.log).
+    /// Performs zero directory creation, zero file I/O, and zero scene scans unless explicitly enabled.
     /// </summary>
     public static class DebugProfilerLogger
     {
@@ -47,18 +46,33 @@ namespace HylandBoost.Profiling
             try
             {
                 string dir = Path.Combine(MelonEnvironment.UserDataDirectory, "HylandBoost");
-                Directory.CreateDirectory(dir);
                 LogFilePath = Path.Combine(dir, "debug.log");
-
-                if (!HylandBoostConfig.EnableDebugLog.Value) return;
-
-                OpenWriter();
-                WriteHeader();
-                _nextPeriodicSampleTime = Time.realtimeSinceStartup + 10f;
+                SyncEnabledState();
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"DebugProfilerLogger init failed: {ex.Message}");
+            }
+        }
+
+        public static void SyncEnabledState()
+        {
+            if (HylandBoostConfig.EnableDebugLog == null) return;
+
+            if (HylandBoostConfig.EnableDebugLog.Value)
+            {
+                if (_writer == null)
+                {
+                    OpenWriter();
+                    WriteHeader();
+                    _nextPeriodicSampleTime = Time.realtimeSinceStartup + 10f;
+                }
+            }
+            else
+            {
+                _pendingSceneDump = false;
+                if (_writer != null)
+                    Shutdown();
             }
         }
 
@@ -67,12 +81,9 @@ namespace HylandBoost.Profiling
             lock (_lock)
             {
                 if (_writer != null) return;
-                if (string.IsNullOrEmpty(LogFilePath))
-                {
-                    string dir = Path.Combine(MelonEnvironment.UserDataDirectory, "HylandBoost");
-                    Directory.CreateDirectory(dir);
-                    LogFilePath = Path.Combine(dir, "debug.log");
-                }
+                string dir = Path.Combine(MelonEnvironment.UserDataDirectory, "HylandBoost");
+                Directory.CreateDirectory(dir);
+                LogFilePath = Path.Combine(dir, "debug.log");
                 _writer = new StreamWriter(LogFilePath, append: false, Encoding.UTF8)
                 {
                     AutoFlush = true
@@ -177,8 +188,11 @@ namespace HylandBoost.Profiling
         /// </summary>
         public static void DumpFullProfile(string trigger)
         {
+            if (!HylandBoostConfig.EnableDebugLog.Value) return;
+
             try
             {
+                SyncEnabledState();
                 EnsureOpen();
                 var sb = new StringBuilder(4096);
                 string scene = SceneManager.GetActiveScene().name ?? "?";
