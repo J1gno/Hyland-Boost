@@ -31,6 +31,7 @@ namespace HylandBoost
             CpuAndMemoryOptimizer.InstallPatches(HarmonyInstance);
             ModCompat.DetectInstalledMods();
             DebugProfilerLogger.Initialize();
+            ModManagerPlusIntegration.TryRegister();
             _initialized = true;
 
             LoggerInstance.Msg("==================================================");
@@ -60,6 +61,7 @@ namespace HylandBoost
                 SmartCullingOptimizer.RestoreAll();
                 CpuAndMemoryOptimizer.RestoreVanilla();
                 CpuAndMemoryOptimizer.UninstallPatches(HarmonyInstance);
+                ModManagerPlusIntegration.Unregister();
                 DebugProfilerLogger.Shutdown();
             }
             catch { }
@@ -145,6 +147,7 @@ namespace HylandBoost
                     SmartCullingOptimizer.RestoreAll();
                     CpuAndMemoryOptimizer.RestoreVanilla();
                     MelonLogger.Msg("Restored Vanilla settings.");
+                    ModManagerPlusIntegration.UpdateStatus();
                     DebugProfilerLogger.OnPresetApplied("RESTORE_VANILLA");
                     return;
                 }
@@ -155,6 +158,7 @@ namespace HylandBoost
                 BatchingAndInstancingOptimizer.TriggerRescan();
 
                 MelonLogger.Msg($"Applied preset '{HylandBoostConfig.ActivePreset.Value}' ({UrpRendererOptimizer.ActiveRendererSummary}).");
+                ModManagerPlusIntegration.UpdateStatus();
                 DebugProfilerLogger.OnPresetApplied("APPLY");
             }
             catch (Exception ex)
