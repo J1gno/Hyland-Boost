@@ -86,9 +86,9 @@ namespace HylandBoost.Core
                 object info = Activator.CreateInstance(tInfo, "hyland_boost", "HylandBoost");
                 SetProp(info, "DisplayNameDe", "HylandBoost");
                 SetProp(info, "DescriptionEn",
-                    "Open-source GPU, URP, spatial culling, and CPU/GC optimization engine for Schedule I (NVIDIA, AMD & Intel). Zero save-file footprint — safe to add or remove mid-save.");
+                    "Performance & FPS booster for Schedule I by J1gno. Makes the game run smoother on NVIDIA, AMD, and Intel PCs without ruining visuals or touching your save files. Safe to remove anytime.");
                 SetProp(info, "DescriptionDe",
-                    "Open-Source GPU-, URP-, Culling- und CPU/GC-Leistungsoptimierung fuer Schedule I (NVIDIA, AMD & Intel). Keine Spielstanddaten — jederzeit sicher entfernbar.");
+                    "Leistungs- & FPS-Booster fuer Schedule I von J1gno. Laesst das Spiel auf NVIDIA-, AMD- und Intel-PCs fluessiger laufen, ohne die Optik zu zerstoeren oder Spielstaende zu veraendern. Jederzeit sicher entfernbar.");
                 SetProp(info, "AccentColor", "#2fc4b2");
                 SetProp(info, "Family", "Performance");
                 SetProp(info, "PreferenceCategories", new[]
