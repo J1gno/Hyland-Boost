@@ -47,7 +47,7 @@ All hotkeys can be changed or disabled (`None`) in **ModManagerPlus** or `UserDa
 ---
 
 ## Contributing (Your Help Matters!)
-I am a **solo developer** and I cannot possibly test Hyland Boost on every combination of PC hardware, laptops, NVIDIA/AMD/Intel graphics cards, and mod lists by myself.
+I am only **one person** and I cannot possibly test Hyland Boost on every combination of PC hardware, laptops, NVIDIA/AMD/Intel graphics cards, and mod lists by myself.
 
 **Contributions, testing, and feedback on GitHub are highly encouraged!**
 * **Found a bug, visual glitch, or stutter on your PC?** Enable **Troubleshooting Debug Log** in `F9 → Profiler` (or ModManagerPlus → `CPU & Debug`), click **Dump Troubleshooting Profile Now**, and open a GitHub Issue with your `UserData\HylandBoost\debug.log` and `MelonLoader\Latest.log`.
