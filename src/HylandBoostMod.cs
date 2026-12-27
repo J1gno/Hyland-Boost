@@ -4,6 +4,7 @@ using MelonLoader;
 using HylandBoost;
 using HylandBoost.Config;
 using HylandBoost.Core;
+using HylandBoost.Localization;
 using HylandBoost.Modules;
 using HylandBoost.Profiling;
 using HylandBoost.UI;
@@ -47,6 +48,7 @@ namespace HylandBoost
             }
 
             HylandBoostConfig.Initialize();
+            HylandLocalization.Initialize();
             RefreshHotkeyCache();
             ModCompat.DetectHardware();
             CpuAndMemoryOptimizer.InstallPatches(HarmonyInstance);
@@ -56,16 +58,25 @@ namespace HylandBoost
             _initialized = true;
 
             LoggerInstance.Msg("==================================================");
-            LoggerInstance.Msg($" Hyland Boost v1.0.0 by J1gno ({ModCompat.GpuVendorName} / IL2CPP / URP)");
+            LoggerInstance.Msg($" Hyland Boost v1.0.0 by J1gno ({ModCompat.GpuVendorName} / IL2CPP / URP / Locale: {HylandLocalization.CurrentCode})");
             LoggerInstance.Msg($" Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Settings | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Cycle Preset");
             LoggerInstance.Msg(" Client-side only & zero save-file data (safe to remove mid-save)");
             LoggerInstance.Msg("==================================================");
+        }
+
+        public override void OnLateInitializeMelon()
+        {
+            if (_headlessDisabled || !_initialized) return;
+            HylandLocalization.SyncFromGame(silent: true);
+            if (!ModManagerPlusIntegration.IsRegistered)
+                ModManagerPlusIntegration.TryRegister();
         }
 
         public override void OnPreferencesSaved()
         {
             if (_headlessDisabled || !_initialized || HylandBoostConfig.IsSavingInternally) return;
             RefreshHotkeyCache();
+            HylandLocalization.OnConfigOverrideChanged();
             string scene = SceneManager.GetActiveScene().name ?? string.Empty;
             if (scene.Length == 0 || scene.Equals("Bootstrap", StringComparison.OrdinalIgnoreCase)) return;
             ApplyAllOptimizations();
@@ -77,6 +88,7 @@ namespace HylandBoost
             try
             {
                 HylandBoostUI.SetMenuOpen(false);
+                HylandLocalization.Shutdown();
                 UrpRendererOptimizer.RestoreVanilla();
                 BatchingAndInstancingOptimizer.RestoreAll();
                 SmartCullingOptimizer.RestoreAll();
@@ -91,6 +103,7 @@ namespace HylandBoost
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
             if (_headlessDisabled) return;
+            HylandLocalization.SyncFromGame(silent: false);
             EngineStateBackup.ClearSceneCaches();
             BatchingAndInstancingOptimizer.OnSceneLoaded();
             SmartCullingOptimizer.OnSceneLoaded();
@@ -111,6 +124,7 @@ namespace HylandBoost
             PerformanceMonitor.Tick(needMetrics);
             HandleHotkeys();
             HylandBoostUI.TickAutoSave();
+            HylandLocalization.Tick();
 
             float now = Time.realtimeSinceStartup;
 

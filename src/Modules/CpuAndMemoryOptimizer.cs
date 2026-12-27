@@ -5,6 +5,7 @@ using Il2CppScheduleOne.PlayerScripts;
 using MelonLoader;
 using HylandBoost.Config;
 using HylandBoost.Core;
+using HylandBoost.Localization;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -128,6 +129,7 @@ namespace HylandBoost.Modules
         [HarmonyPriority(Priority.Last)]
         private static void OnApplyDisplaySettingsPostfix()
         {
+            try { HylandLocalization.SyncFromGame(silent: false); } catch { }
             if (_suppressReentrant || !ModCompat.IsModActive) return;
             try
             {

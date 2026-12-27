@@ -15,6 +15,7 @@ using MelonLoader;
 using MelonLoader.Utils;
 using HylandBoost.Config;
 using HylandBoost.Core;
+using HylandBoost.Localization;
 using HylandBoost.Modules;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -156,6 +157,7 @@ namespace HylandBoost.Profiling
             sb.AppendLine($"GPU:         {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsMemorySize} MB VRAM) | Vendor: {ModCompat.GpuVendorName} | API: {SystemInfo.graphicsDeviceType}");
             sb.AppendLine($"Display:     {Screen.width}x{Screen.height} | FullScreenMode: {Screen.fullScreenMode} | VSync: {QualitySettings.vSyncCount} | TargetFPS: {Application.targetFrameRate}");
             sb.AppendLine($"Unity:       {Application.unityVersion} | GameVersion: {Application.version}");
+            sb.AppendLine($"Locale:      Active={HylandLocalization.CurrentCode} | Game={HylandLocalization.DetectedGameLocaleCode} | Override={HylandBoostConfig.LanguageOverride.Value} | UnityLocAttached={HylandLocalization.IsUnityLocalizationAttached}");
             sb.AppendLine($"Mods Compat: {ModCompat.DetectedModsSummary}");
             sb.AppendLine($"Preset:      {HylandBoostConfig.ActivePreset.Value} (ModEnabled={HylandBoostConfig.ModEnabled.Value})");
             sb.AppendLine("======================================================================");
@@ -191,7 +193,7 @@ namespace HylandBoost.Profiling
 
                 sb.AppendLine();
                 sb.AppendLine($"==================== FULL PROFILE SNAPSHOT ({trigger}) @ {DateTime.Now:HH:mm:ss} ====================");
-                sb.AppendLine($"Scene: {scene} | ActivePreset: {HylandBoostConfig.ActivePreset.Value} | ModEnabled: {ModCompat.IsModActive}");
+                sb.AppendLine($"Scene: {scene} | ActivePreset: {HylandBoostConfig.ActivePreset.Value} | ModEnabled: {ModCompat.IsModActive} | Locale: {HylandLocalization.CurrentCode} (Game={HylandLocalization.DetectedGameLocaleCode})");
                 sb.AppendLine($"FPS: {PerformanceMonitor.AverageFps:0.0} | 1% Low: {PerformanceMonitor.OnePercentLowFps:0.0} | Frame: {PerformanceMonitor.FrameTimeMs:0.00}ms | WindowMaxSpike: {PerformanceMonitor.WindowMaxFrameMs:0.0}ms | ModTick: {PerformanceMonitor.ModTickMs:0.000}ms");
                 sb.AppendLine($"Memory & GC: ManagedHeap={PerformanceMonitor.ManagedHeapMb:0.0}MB | GC(0/1/2)={PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count}");
 

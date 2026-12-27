@@ -23,6 +23,7 @@ namespace HylandBoost.Config
         private static MelonPreferences_Category _cpu;
 
         public static MelonPreferences_Entry<bool> ModEnabled;
+        public static MelonPreferences_Entry<string> LanguageOverride;
         public static MelonPreferences_Entry<string> ActivePreset;
         public static MelonPreferences_Entry<bool> ShowPerformanceHud;
         public static MelonPreferences_Entry<bool> ShowDetailedHud;
@@ -100,6 +101,7 @@ namespace HylandBoost.Config
         {
             _general = MelonPreferences.CreateCategory("HylandBoost_General", "Hyland Boost - General");
             ModEnabled = _general.CreateEntry("ModEnabled", true, "Enable Hyland Boost Optimizations");
+            LanguageOverride = _general.CreateEntry("LanguageOverride", "Auto", "Language (Auto = Follow Schedule I 0.4.8 Native Language, or en/de/es/fr/it/ja/pt-BR/zh-Hans)");
             ActivePreset = _general.CreateEntry("ActivePreset", nameof(HylandPreset.Balanced), "Active Preset");
             ShowPerformanceHud = _general.CreateEntry("ShowPerformanceHud", true, "Show Live Performance HUD");
             ShowDetailedHud = _general.CreateEntry("ShowDetailedHud", false, "Show Detailed Telemetry in HUD");
@@ -448,6 +450,7 @@ namespace HylandBoost.Config
 
         public static void ResetToDefaults()
         {
+            LanguageOverride.Value = "Auto";
             ShowPerformanceHud.Value = true;
             ShowDetailedHud.Value = false;
             EnableDebugLog.Value = false;

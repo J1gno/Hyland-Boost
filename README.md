@@ -7,15 +7,16 @@
 
 An open-source FPS and smoothness booster for **Schedule I** (named after Hyland Point), created by **J1gno**.
 
-**Hyland Boost** helps Schedule I run faster with fewer stutters on low-end PCs, laptops, and high-end gaming rigs alike — **without breaking your other mods**, and **without ever touching your save files**.
+**Hyland Boost** helps Schedule I run faster with fewer stutters on low-end PCs, laptops, and high-end gaming rigs alike — **without breaking other mods**, and **without ever touching your save files**.
 
 ---
 
-## What It Does (In Plain English)
+## What It Does
 * **Works on NVIDIA, AMD & Intel Graphics Cards:** Automatically detects your graphics card and applies safe performance settings — including built-in resolution scaling (FSR 1.0) that works on NVIDIA, AMD, and Intel PCs.
 * **Smoother Gameplay & Higher FPS:** Reduces wasted work behind the scenes by making the game draw repeated buildings, props, lights, shadows, and distant objects much more efficiently.
 * **Cleaner Visuals Out of the Box:** Turns off blurry **Depth of Field** by default and trims heavy invisible/distant effects (like tiny clutter shadows, off-screen NPC animations, and far-away light beams) instead of ruining your textures or lighting.
 * **Simple 1-Click Presets:** Pick from **Vanilla**, **Quality+**, **Balanced**, **Max FPS**, or **Potato (Clean)** anytime in-game — no technical knowledge needed!
+* **Native Schedule I 0.4.8 Localizations (All 8 Languages):** Automatically follows Schedule I's in-game language in real time across **English**, **Deutsch**, **Español**, **Français**, **Italiano**, **日本語**, **Português (Brasil)**, and **简体中文** — including dynamic CJK OS font rendering for Japanese & Simplified Chinese and an optional manual language override.
 * **Built-In Menu + ModManagerPlus Support:** Press **`F9`** in-game for the Hyland Boost settings menu, or edit everything directly inside **ModManagerPlus** (`Insert`) or **Mod Manager - Phone App**.
 * **Zero Background Bloat:** No unnecessary background telemetry or logging. Optional troubleshooting logs are **OFF by default** and only run if you turn them on.
 

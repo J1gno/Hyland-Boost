@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppScheduleOne.PlayerScripts;
 using HylandBoost.Config;
 using HylandBoost.Core;
+using HylandBoost.Localization;
 using HylandBoost.Modules;
 using HylandBoost.Profiling;
 using UnityEngine;
@@ -14,13 +18,29 @@ namespace HylandBoost.UI
         public static bool IsMenuOpen { get; private set; }
 
         private static int _activeTab;
-        private static readonly string[] Tabs = { "General", "Quality", "Shadows", "Culling", "CPU & Mem", "Profiler" };
+        private static readonly string[] TabKeys =
+        {
+            "tab.general", "tab.quality", "tab.shadows", "tab.culling", "tab.cpu", "tab.profiler"
+        };
+
         private static Vector2 _scrollPos;
-        private static Rect _windowRect = new(80f, 60f, 700f, 540f);
+        private static Rect _windowRect = new(80f, 60f, 760f, 560f);
         private static bool _stylesReady;
+        private static LocaleScript _stylesScript = (LocaleScript)(-1);
+        private static bool _localeSubscribed;
         private static bool _pendingAutoSave;
         private static float _autoSaveDueTime;
         private static float _savedFlashUntil;
+
+        private static HashSet<string> _installedOsFonts;
+        private static readonly Dictionary<LocaleScript, Font> _scriptFonts = new();
+        private static readonly GUIContent _measureContent = new();
+
+        public static void OnLanguageChanged(string _)
+        {
+            _nextHudTextRefresh = 0f;
+            _hudLine1 = string.Empty;
+        }
 
         public static void TickAutoSave()
         {
@@ -38,6 +58,7 @@ namespace HylandBoost.UI
         }
 
         private static float _nextHudTextRefresh;
+        private static float _hudWidth = 250f;
         private static string _hudLine1 = string.Empty;
         private static string _hudLine2 = string.Empty;
         private static string _hudLine3 = string.Empty;
@@ -99,8 +120,8 @@ namespace HylandBoost.UI
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;
 
-                    float w = Mathf.Min(720f, Screen.width - 40f);
-                    float h = Mathf.Min(560f, Screen.height - 40f);
+                    float w = Mathf.Min(780f, Screen.width - 40f);
+                    float h = Mathf.Min(580f, Screen.height - 40f);
                     _windowRect = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
                 }
                 else
@@ -129,6 +150,12 @@ namespace HylandBoost.UI
             bool showHud = HylandBoostConfig.ShowPerformanceHud.Value;
             if (!showHud && !IsMenuOpen) return;
 
+            if (!_localeSubscribed)
+            {
+                _localeSubscribed = true;
+                HylandLocalization.OnLanguageChanged += OnLanguageChanged;
+            }
+
             EnsureStyles();
 
             if (showHud)
@@ -144,6 +171,9 @@ namespace HylandBoost.UI
             }
         }
 
+        private static string T(string key) => HylandLocalization.T(key);
+        private static string F(string key, params object[] args) => HylandLocalization.F(key, args);
+
         private static void DrawPerformanceHud()
         {
             bool detailed = HylandBoostConfig.ShowDetailedHud.Value;
@@ -154,24 +184,44 @@ namespace HylandBoost.UI
                 string fpsColor = PerformanceMonitor.AverageFps >= 60f ? "#69F0AE"
                                 : PerformanceMonitor.AverageFps >= 35f ? "#FFD740"
                                 : "#FF5252";
-                string status = HylandBoostConfig.ModEnabled.Value ? HylandBoostConfig.ActivePreset.Value : "VANILLA";
+                string status = HylandBoostConfig.ModEnabled.Value
+                    ? HylandLocalization.GetPresetName(HylandBoostConfig.ActivePreset.Value)
+                    : T("hud.vanilla_tag");
 
-                _hudLine1 = $"<b><color=#4ade80>HYLAND BOOST</color></b> <color=#9EABB8>[{status}]</color>  <color={fpsColor}><b>{PerformanceMonitor.AverageFps:0} FPS</b></color>";
-                _hudLine2 = $"Frame: <b>{PerformanceMonitor.FrameTimeMs:0.0}ms</b> | 1% Low: <b>{PerformanceMonitor.OnePercentLowFps:0}</b>";
-                _hudLine3 = $"Heap: <b>{PerformanceMonitor.ManagedHeapMb:0}MB</b> | Mod: <b>{PerformanceMonitor.ModTickMs:0.00}ms</b> | {HylandBoostConfig.MenuHotkey.Value}: Menu";
+                string fpsStr = PerformanceMonitor.AverageFps.ToString("0", CultureInfo.InvariantCulture);
+                string ftStr = PerformanceMonitor.FrameTimeMs.ToString("0.0", CultureInfo.InvariantCulture);
+                string lowStr = PerformanceMonitor.OnePercentLowFps.ToString("0", CultureInfo.InvariantCulture);
+                string heapStr = PerformanceMonitor.ManagedHeapMb.ToString("0", CultureInfo.InvariantCulture);
+                string tickStr = PerformanceMonitor.ModTickMs.ToString("0.00", CultureInfo.InvariantCulture);
+
+                _hudLine1 = $"<b><color=#4ade80>HYLAND BOOST</color></b> <color=#9EABB8>[{status}]</color>  <color={fpsColor}><b>{fpsStr} FPS</b></color>";
+                _hudLine2 = F("hud.line2", ftStr, lowStr);
+                _hudLine3 = F("hud.line3", heapStr, tickStr, HylandBoostConfig.MenuHotkey.Value);
 
                 if (detailed)
                 {
-                    _hudLine4 = $"GPU: <b>{ModCompat.GpuVendorName}</b> ({ModCompat.GpuVramMb}MB) | GC0: <b>{PerformanceMonitor.GcGen0Count}</b>";
-                    _hudLine5 = $"GPU Instanced: <b>+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted}</b> | Small Shad Off: <b>{BatchingAndInstancingOptimizer.SmallPropShadowsStripped}</b>";
-                    _hudLine6 = $"Lights: <b>{SmartCullingOptimizer.OptimizedLightsTuned}</b> | VLB Culled: <b>{SmartCullingOptimizer.VolumetricBeamsCulled}</b> | Particles: <b>{SmartCullingOptimizer.ParticlesCulled}</b>";
-                    _hudLine7 = $"<color=#7D8A97>{HylandBoostConfig.MenuHotkey.Value}: Settings | {HylandBoostConfig.HudHotkey.Value}: HUD | Shift+{HylandBoostConfig.HudHotkey.Value}: Compact</color>";
+                    _hudLine4 = F("hud.line4", ModCompat.GpuVendorName, ModCompat.GpuVramMb, PerformanceMonitor.GcGen0Count);
+                    _hudLine5 = F("hud.line5", BatchingAndInstancingOptimizer.InstancedMaterialsBoosted, BatchingAndInstancingOptimizer.SmallPropShadowsStripped);
+                    _hudLine6 = F("hud.line6", SmartCullingOptimizer.OptimizedLightsTuned, SmartCullingOptimizer.VolumetricBeamsCulled, SmartCullingOptimizer.ParticlesCulled);
+                    _hudLine7 = $"<color=#7D8A97>{F("hud.line7", HylandBoostConfig.MenuHotkey.Value, HylandBoostConfig.HudHotkey.Value)}</color>";
                 }
+
+                float maxW = detailed ? 320f : 235f;
+                maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine1));
+                maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine2));
+                maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine3));
+                if (detailed)
+                {
+                    maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine4));
+                    maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine5));
+                    maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine6));
+                    maxW = Mathf.Max(maxW, MeasureHudLine(_hudLine7));
+                }
+                _hudWidth = Mathf.Clamp(maxW + 26f, detailed ? 320f : 235f, Mathf.Max(360f, Screen.width - 40f));
             }
 
-            float w = detailed ? 320f : 235f;
-            float h = detailed ? 148f : 70f;
-            Rect rect = new(14f, 14f, w, h);
+            float h = detailed ? 152f : 72f;
+            Rect rect = new(14f, 14f, _hudWidth, h);
 
             GUI.Box(rect, GUIContent.none, _hudBoxStyle);
 
@@ -179,17 +229,24 @@ namespace HylandBoost.UI
             float x = rect.x + 10f;
             float cw = rect.width - 20f;
 
-            GUI.Label(new Rect(x, y, cw, 20f), _hudLine1, _hudTextStyle); y += 19f;
-            GUI.Label(new Rect(x, y, cw, 18f), _hudLine2, _hudTextStyle); y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f), _hudLine3, _hudTextStyle);
+            GUI.Label(new Rect(x, y, cw, 20f), _hudLine1, _hudTextStyle); y += 20f;
+            GUI.Label(new Rect(x, y, cw, 19f), _hudLine2, _hudTextStyle); y += 19f;
+            GUI.Label(new Rect(x, y, cw, 19f), _hudLine3, _hudTextStyle);
 
             if (!detailed) return;
 
             y += 22f;
-            GUI.Label(new Rect(x, y, cw, 18f), _hudLine4, _hudTextStyle); y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f), _hudLine5, _hudTextStyle); y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f), _hudLine6, _hudTextStyle); y += 18f;
-            GUI.Label(new Rect(x, y, cw, 16f), _hudLine7, _hudTextStyle);
+            GUI.Label(new Rect(x, y, cw, 19f), _hudLine4, _hudTextStyle); y += 19f;
+            GUI.Label(new Rect(x, y, cw, 19f), _hudLine5, _hudTextStyle); y += 19f;
+            GUI.Label(new Rect(x, y, cw, 19f), _hudLine6, _hudTextStyle); y += 19f;
+            GUI.Label(new Rect(x, y, cw, 18f), _hudLine7, _hudTextStyle);
+        }
+
+        private static float MeasureHudLine(string text)
+        {
+            if (string.IsNullOrEmpty(text) || _hudTextStyle == null) return 0f;
+            _measureContent.text = text;
+            return _hudTextStyle.CalcSize(_measureContent).x;
         }
 
         private static void DrawSettingsWindow(int id)
@@ -197,7 +254,7 @@ namespace HylandBoost.UI
             GUILayout.BeginVertical();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("<b><color=#4ade80>HYLAND BOOST</color></b> <color=#B0BEC5>v1.0.0 by J1gno</color>", _headerStyle);
+            GUILayout.Label($"<b><color=#4ade80>HYLAND BOOST</color></b> <color=#B0BEC5>{T("ui.subtitle")}</color>", _headerStyle);
             GUILayout.FlexibleSpace();
             GUILayout.Label(
                 $"<color=#69F0AE><b>{PerformanceMonitor.AverageFps:0} FPS</b></color> ({PerformanceMonitor.FrameTimeMs:0.0}ms) | {ModCompat.GpuVendorName}",
@@ -209,20 +266,21 @@ namespace HylandBoost.UI
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal(_panelStyle);
-            GUILayout.Label("<b>Presets:</b>", _labelStyle, GUILayout.Width(65f));
-            DrawPresetButton("Vanilla", HylandPreset.Vanilla);
-            DrawPresetButton("Quality+", HylandPreset.QualityPlus);
-            DrawPresetButton("Balanced", HylandPreset.Balanced);
-            DrawPresetButton("Max FPS", HylandPreset.MaxFps);
-            DrawPresetButton("Potato", HylandPreset.Potato);
+            GUILayout.Label($"<b>{T("preset.label")}</b>", _labelStyle, GUILayout.ExpandWidth(false));
+            GUILayout.Space(6f);
+            DrawPresetButton(T("preset.vanilla"), HylandPreset.Vanilla);
+            DrawPresetButton(T("preset.quality_plus"), HylandPreset.QualityPlus);
+            DrawPresetButton(T("preset.balanced"), HylandPreset.Balanced);
+            DrawPresetButton(T("preset.max_fps"), HylandPreset.MaxFps);
+            DrawPresetButton(T("preset.potato"), HylandPreset.Potato);
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6f);
 
             GUILayout.BeginHorizontal();
-            for (int i = 0; i < Tabs.Length; i++)
+            for (int i = 0; i < TabKeys.Length; i++)
             {
-                if (GUILayout.Button(Tabs[i], i == _activeTab ? _tabActiveStyle : _tabStyle, GUILayout.Height(28f)))
+                if (GUILayout.Button(T(TabKeys[i]), i == _activeTab ? _tabActiveStyle : _tabStyle, GUILayout.Height(28f)))
                     _activeTab = i;
             }
             GUILayout.EndHorizontal();
@@ -245,25 +303,26 @@ namespace HylandBoost.UI
 
             GUILayout.BeginHorizontal();
             string saveState = _pendingAutoSave
-                ? "<color=#FFD740>Auto-saving...</color>"
+                ? $"<color=#FFD740>{T("ui.autosaving")}</color>"
                 : (Time.realtimeSinceStartup < _savedFlashUntil
-                    ? "<color=#4ade80>Saved!</color>"
-                    : "<color=#90A4AE>Auto-save ON</color>");
-            GUILayout.Label(saveState, _labelStyle);
+                    ? $"<color=#4ade80>{T("ui.saved")}</color>"
+                    : $"<color=#90A4AE>{T("ui.autosave_on")}</color>");
+            GUILayout.Label(saveState, _labelStyle, GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Rescan", _buttonStyle, GUILayout.Width(76f), GUILayout.Height(28f)))
+            if (GUILayout.Button(T("ui.btn_rescan"), _buttonStyle, GUILayout.MinWidth(76f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
             {
                 BatchingAndInstancingOptimizer.TriggerRescan();
                 HylandBoostMod.ApplyAllOptimizations();
             }
-            if (GUILayout.Button("Reset Defaults", _buttonStyle, GUILayout.Width(115f), GUILayout.Height(28f)))
+            if (GUILayout.Button(T("ui.btn_reset_defaults"), _buttonStyle, GUILayout.MinWidth(115f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
             {
                 _pendingAutoSave = false;
                 HylandBoostConfig.ResetToDefaults();
+                HylandLocalization.OnConfigOverrideChanged();
                 HylandBoostMod.ApplyAllOptimizations();
                 _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
             }
-            if (GUILayout.Button("Revert to Vanilla", _accentButtonStyle, GUILayout.Width(130f), GUILayout.Height(28f)))
+            if (GUILayout.Button(T("ui.btn_revert_vanilla"), _accentButtonStyle, GUILayout.MinWidth(130f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
             {
                 _pendingAutoSave = false;
                 HylandBoostConfig.ApplyPreset(HylandPreset.Vanilla);
@@ -290,211 +349,214 @@ namespace HylandBoost.UI
 
         private static void DrawGeneralTab()
         {
-            Section("Master Controls");
-            ToggleRow("Enable Hyland Boost Engine", HylandBoostConfig.ModEnabled,
-                "Turns all Hyland Boost optimizations on or off. Turning OFF restores original Vanilla settings immediately. (Safe)");
-            ToggleRow("Show Performance HUD (F8)", HylandBoostConfig.ShowPerformanceHud,
-                "Shows a small FPS & frame-time counter in the top-left corner. Turning OFF uses zero HUD overhead. (Safe • No FPS gain)");
-            ToggleRow("Show Detailed Telemetry in HUD (Shift+F8)", HylandBoostConfig.ShowDetailedHud,
-                "Adds GPU name, memory, and culling counters to the corner HUD. (Safe • No FPS gain)");
-            ToggleRow("Enable Troubleshooting Debug Log", HylandBoostConfig.EnableDebugLog,
-                "Writes hardware & scene stats to UserData/HylandBoost/debug.log. Keep OFF unless troubleshooting a bug. (Safe)");
+            Section(T("sec.master_controls"));
+            DrawLanguageRow();
+            ToggleRow(T("opt.mod_enabled.label"), HylandBoostConfig.ModEnabled, T("opt.mod_enabled.note"));
+            ToggleRow(F("opt.show_hud.label", HylandBoostConfig.HudHotkey.Value), HylandBoostConfig.ShowPerformanceHud, T("opt.show_hud.note"));
+            ToggleRow(F("opt.detailed_hud.label", HylandBoostConfig.HudHotkey.Value), HylandBoostConfig.ShowDetailedHud, T("opt.detailed_hud.note"));
+            ToggleRow(T("opt.debug_log.label"), HylandBoostConfig.EnableDebugLog, T("opt.debug_log.note"));
 
-            Section("Frame Pacing & Display");
-            CycleIntRow("VSync Mode", HylandBoostConfig.VSyncMode, new[] { -1, 0, 1 }, new[] { "Game Default", "Off", "On" },
-                "Syncs FPS to monitor refresh rate to prevent screen tearing. Keep Game Default for G-Sync/RTSS; Off reduces input lag. (Safe)");
-            CycleIntRow("FPS Limit", HylandBoostConfig.TargetFps, new[] { -1, 0, 60, 90, 120, 144, 165, 240 },
-                new[] { "Default", "Unlimited", "60", "90", "120", "144", "165", "240" },
-                "Caps maximum framerate to keep GPU temps & frame pacing steady. Default lets game settings or RTSS decide. (Safe)");
+            Section(T("sec.frame_pacing"));
+            CycleIntRow(T("opt.vsync.label"), HylandBoostConfig.VSyncMode, new[] { -1, 0, 1 },
+                new[] { T("common.game_default"), T("common.off"), T("common.on") },
+                T("opt.vsync.note"));
+            CycleIntRow(T("opt.target_fps.label"), HylandBoostConfig.TargetFps, new[] { -1, 0, 60, 90, 120, 144, 165, 240 },
+                new[] { T("common.default"), T("common.unlimited"), "60", "90", "120", "144", "165", "240" },
+                T("opt.target_fps.note"));
 
-            Section("Spatial Upscaling (FSR 1.0 - Works on NVIDIA, AMD & Intel)");
-            SliderRow("Render Scale", HylandBoostConfig.RenderScale, 0.50f, 1.00f, v => $"{Mathf.RoundToInt(v * 100f)}%",
-                "Renders 3D graphics at lower resolution then upscales cleanly. 80-90% gives a BIG GPU FPS boost with minimal blur. (Safe • High FPS gain)");
-            ToggleRow("Use FSR 1.0 Spatial Upscaling (when Render Scale < 100%)", HylandBoostConfig.UseFsrUpscaling,
-                "Uses sharper FSR 1.0 upscaling when Render Scale is below 100%. Works on NVIDIA, AMD & Intel GPUs. (Safe • Recommended ON)");
-            SliderRow("FSR Sharpness", HylandBoostConfig.FsrSharpness, 0.0f, 1.0f, v => $"{Mathf.RoundToInt(v * 100f)}%",
-                "Controls edge crispness when FSR 1.0 is active. 75-85% looks sharpest without haloing. (Safe • Visual only)");
+            Section(T("sec.upscaling"));
+            SliderRow(T("opt.render_scale.label"), HylandBoostConfig.RenderScale, 0.50f, 1.00f, v => $"{Mathf.RoundToInt(v * 100f)}%",
+                T("opt.render_scale.note"));
+            ToggleRow(T("opt.use_fsr.label"), HylandBoostConfig.UseFsrUpscaling, T("opt.use_fsr.note"));
+            SliderRow(T("opt.fsr_sharpness.label"), HylandBoostConfig.FsrSharpness, 0.0f, 1.0f, v => $"{Mathf.RoundToInt(v * 100f)}%",
+                T("opt.fsr_sharpness.note"));
+        }
+
+        private static void DrawLanguageRow()
+        {
+            string[] values = HylandLocalization.ConfigLanguageValues;
+            string current = HylandBoostConfig.LanguageOverride.Value;
+            int idx = 0;
+            if (!HylandLocalization.IsAutoOverride(current))
+            {
+                string norm = HylandLocalization.NormalizeCode(current);
+                for (int i = 1; i < values.Length; i++)
+                {
+                    if (string.Equals(values[i], norm, StringComparison.OrdinalIgnoreCase))
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+            }
+
+            string display = HylandLocalization.GetNativeName(values[idx]);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T("lang.label"), _labelStyle);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(display, _buttonStyle, GUILayout.MinWidth(170f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
+            {
+                int nextIdx = (idx + 1) % values.Length;
+                HylandBoostConfig.LanguageOverride.Value = values[nextIdx];
+                HylandBoostConfig.Save();
+                HylandLocalization.OnConfigOverrideChanged();
+                _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
+            }
+            GUILayout.EndHorizontal();
+            DrawNote(T("lang.note"));
         }
 
         private static void DrawQualityTab()
         {
-            Section("URP Pipeline & Batching");
-            ToggleRow("Force URP SRP Batcher", HylandBoostConfig.ForceSrpBatcher,
-                "Groups similar materials so your CPU sends work to your GPU much faster. Always keep ON. (Safe • High FPS gain)");
-            ToggleRow("Enable URP Dynamic Batching", HylandBoostConfig.EnableDynamicBatching,
-                "Combines small moving objects into fewer draw calls to reduce CPU load. (Safe • Small-Med FPS gain)");
-            ToggleRow("Fast sRGB & Render Store Optimization", HylandBoostConfig.FastSrgbAndDiscardStore,
-                "Uses faster color math and GPU-vendor-safe buffer handling (Auto on NVIDIA, Discard on AMD). (Safe • Small FPS gain)");
-            CycleIntRow("MSAA Samples", HylandBoostConfig.MsaaSamples, new[] { 1, 2, 4 }, new[] { "Off", "2x", "4x" },
-                "Hardware edge smoothing. Very heavy on GPU — keep Off and use FXAA/SMAA/TAA below for much better FPS. (Safe • High FPS gain when Off)");
-            CycleIntRow("Camera Anti-Aliasing", HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2, 3 }, new[] { "Default", "Off", "FXAA", "SMAA", "TAA" },
-                "Smooths jagged edges. FXAA is fastest; SMAA is sharper; TAA reduces shimmering; Off gives max FPS. (Safe • Small-Med FPS gain)");
-            ToggleRow("HDR Rendering", HylandBoostConfig.AllowHdr,
-                "Preserves rich stylized lighting and bright highlights. Keep ON — turning OFF can make colors look flat. (Safe • Small FPS gain if Off)");
-            ToggleRow("Camera Depth Texture", HylandBoostConfig.AllowDepthTexture,
-                "Needed by water, fog, and outlines. Keep ON — turning OFF breaks fog and water visuals! (Caution: keep ON)");
-            ToggleRow("Camera Opaque Texture", HylandBoostConfig.AllowOpaqueTexture,
-                "Needed by glass and transparent surfaces. Keep ON with 2x/4x downsampling below for clean glass. (Caution: keep ON)");
-            CycleIntRow("Opaque Texture Downsampling", HylandBoostConfig.OpaqueDownsampling, new[] { 0, 1, 2, 3 }, new[] { "None", "2x Bilinear", "4x Box", "4x Bilinear" },
-                "Lowers resolution of behind-glass refraction buffers. 2x or 4x saves GPU power with almost no visible difference. (Safe • Small FPS gain)");
+            Section(T("sec.urp_batching"));
+            ToggleRow(T("opt.srp_batcher.label"), HylandBoostConfig.ForceSrpBatcher, T("opt.srp_batcher.note"));
+            ToggleRow(T("opt.dyn_batching.label"), HylandBoostConfig.EnableDynamicBatching, T("opt.dyn_batching.note"));
+            ToggleRow(T("opt.fast_srgb.label"), HylandBoostConfig.FastSrgbAndDiscardStore, T("opt.fast_srgb.note"));
+            CycleIntRow(T("opt.msaa.label"), HylandBoostConfig.MsaaSamples, new[] { 1, 2, 4 },
+                new[] { T("common.off"), "2x", "4x" }, T("opt.msaa.note"));
+            CycleIntRow(T("opt.camera_aa.label"), HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2, 3 },
+                new[] { T("common.default"), T("common.off"), "FXAA", "SMAA", "TAA" }, T("opt.camera_aa.note"));
+            ToggleRow(T("opt.hdr.label"), HylandBoostConfig.AllowHdr, T("opt.hdr.note"));
+            ToggleRow(T("opt.depth_tex.label"), HylandBoostConfig.AllowDepthTexture, T("opt.depth_tex.note"));
+            ToggleRow(T("opt.opaque_tex.label"), HylandBoostConfig.AllowOpaqueTexture, T("opt.opaque_tex.note"));
+            CycleIntRow(T("opt.opaque_down.label"), HylandBoostConfig.OpaqueDownsampling, new[] { 0, 1, 2, 3 },
+                new[] { T("common.down_none"), T("common.down_2x_bi"), T("common.down_4x_box"), T("common.down_4x_bi") },
+                T("opt.opaque_down.note"));
 
-            Section("Geometry, Textures & Animation");
-            SliderRow("LOD Bias (lower = faster)", HylandBoostConfig.LodBias, 0.30f, 1.50f, v => $"{v:0.00}x",
-                "Controls how early distant buildings/props switch to simpler 3D models. 0.65-0.85 boosts FPS with minor pop-in. (Safe • Med FPS gain)");
-            CycleIntRow("Maximum LOD Level", HylandBoostConfig.MaximumLodLevel, new[] { 0, 1, 2 }, new[] { "0 (Full)", "1 (Skip LOD0)", "2 (Low)" },
-                "Skips highest-detail models even up close. Keep 0 unless on a very slow GPU (1+ makes close objects look blocky). (Safe • Med FPS gain)");
-            CycleIntRow("Texture Resolution (Mipmap Limit)", HylandBoostConfig.TextureMipmapLimit, new[] { 0, 1, 2 }, new[] { "Full", "Half", "Quarter" },
-                "Shrinks all world textures to save VRAM. Keep Full unless your GPU has <=3GB VRAM (Half looks blurry). (Safe • VRAM saver)");
-            ToggleRow("Texture Mipmap Streaming", HylandBoostConfig.EnableMipmapStreaming,
-                "Loads high-res textures only for objects near you, saving VRAM and reducing hitching. (Safe • Stutter & VRAM fix)");
-            CycleIntRow("Skinned Mesh Bone Weights", HylandBoostConfig.SkinWeightsQuality, new[] { 1, 2, 4 }, new[] { "1 Bone", "2 Bones", "4 Bones" },
-                "Controls NPC animation smoothness. 2 Bones cuts ~40% animation cost with clean joints; 1 Bone can pinch elbows. (Safe • Med CPU/GPU gain)");
-            CycleIntRow("Anisotropic Filtering", HylandBoostConfig.AnisotropicMode, new[] { 0, 1, 2 }, new[] { "Off", "Per Texture", "Force On" },
-                "Keeps roads and floors sharp at an angle. Per Texture costs almost zero FPS and prevents blurry ground. (Safe • Keep Per Texture)");
-            ToggleRow("Realtime Reflection Probes", HylandBoostConfig.RealtimeReflectionProbes,
-                "Updates live shiny reflections in real time. Keeping OFF saves significant GPU power with tiny visual impact. (Safe • Med FPS gain when Off)");
+            Section(T("sec.geo_tex_anim"));
+            SliderRow(T("opt.lod_bias.label"), HylandBoostConfig.LodBias, 0.30f, 1.50f, v => $"{v:0.00}x", T("opt.lod_bias.note"));
+            CycleIntRow(T("opt.max_lod.label"), HylandBoostConfig.MaximumLodLevel, new[] { 0, 1, 2 },
+                new[] { T("common.lod_0"), T("common.lod_1"), T("common.lod_2") }, T("opt.max_lod.note"));
+            CycleIntRow(T("opt.tex_mip.label"), HylandBoostConfig.TextureMipmapLimit, new[] { 0, 1, 2 },
+                new[] { T("common.full"), T("common.half"), T("common.quarter") }, T("opt.tex_mip.note"));
+            ToggleRow(T("opt.mip_stream.label"), HylandBoostConfig.EnableMipmapStreaming, T("opt.mip_stream.note"));
+            CycleIntRow(T("opt.skin_weights.label"), HylandBoostConfig.SkinWeightsQuality, new[] { 1, 2, 4 },
+                new[] { T("common.bone_1"), T("common.bone_2"), T("common.bone_4") }, T("opt.skin_weights.note"));
+            CycleIntRow(T("opt.aniso.label"), HylandBoostConfig.AnisotropicMode, new[] { 0, 1, 2 },
+                new[] { T("common.off"), T("common.per_texture"), T("common.force_on") }, T("opt.aniso.note"));
+            ToggleRow(T("opt.refl_probes.label"), HylandBoostConfig.RealtimeReflectionProbes, T("opt.refl_probes.note"));
 
-            Section("Post-Processing & Renderer Features");
-            ToggleRow("Preserve Gameplay & Mod Post-FX (BlueSkyMod / Drug Effects)", HylandBoostConfig.RespectGameplayAndModPostFx,
-                "Keeps active drug visuals and mods like Blue Sky Mod working even when Bloom/CA are turned off below. (Safe • Recommended ON)");
-            ToggleRow("SSAO (Screen-Space Ambient Occlusion - Heavy)", HylandBoostConfig.EnableSsao,
-                "Adds soft dark contact shadows in corners. Very heavy on GPU — turning OFF gives a BIG FPS jump! (Safe • High FPS gain when Off)");
-            ToggleRow("God Rays", HylandBoostConfig.EnableGodRays,
-                "Adds glowing sunbeams through the sky. Turning OFF gives a nice GPU boost outdoors. (Safe • Med FPS gain when Off)");
-            ToggleRow("Beautify Full-Screen Filter (Heavy on iGPUs)", HylandBoostConfig.EnableBeautify,
-                "Extra color-sharpening filter over the whole screen. Turning OFF saves 2-4ms on mid/low GPUs & laptops. (Safe • High FPS gain when Off)");
-            ToggleRow("Bloom", HylandBoostConfig.EnableBloom,
-                "Adds a soft glow around bright lights and signs. Low-medium GPU cost. (Safe • Small FPS gain when Off)");
-            ToggleRow("Depth of Field", HylandBoostConfig.EnableDepthOfField,
-                "Blurs distant backgrounds. OFF by default for sharper vision and free extra FPS. (Safe • Small-Med FPS gain when Off)");
-            ToggleRow("Chromatic Aberration", HylandBoostConfig.EnableChromaticAberration,
-                "Adds color fringing around screen edges. Turning OFF looks cleaner with a tiny FPS win. (Safe • Tiny FPS gain)");
-            ToggleRow("Vignette", HylandBoostConfig.EnableVignette,
-                "Subtly darkens screen corners. Very cheap effect — personal visual preference. (Safe • Tiny FPS gain)");
+            Section(T("sec.postfx"));
+            ToggleRow(T("opt.respect_mod_fx.label"), HylandBoostConfig.RespectGameplayAndModPostFx, T("opt.respect_mod_fx.note"));
+            ToggleRow(T("opt.ssao.label"), HylandBoostConfig.EnableSsao, T("opt.ssao.note"));
+            ToggleRow(T("opt.godrays.label"), HylandBoostConfig.EnableGodRays, T("opt.godrays.note"));
+            ToggleRow(T("opt.beautify.label"), HylandBoostConfig.EnableBeautify, T("opt.beautify.note"));
+            ToggleRow(T("opt.bloom.label"), HylandBoostConfig.EnableBloom, T("opt.bloom.note"));
+            ToggleRow(T("opt.dof.label"), HylandBoostConfig.EnableDepthOfField, T("opt.dof.note"));
+            ToggleRow(T("opt.ca.label"), HylandBoostConfig.EnableChromaticAberration, T("opt.ca.note"));
+            ToggleRow(T("opt.vignette.label"), HylandBoostConfig.EnableVignette, T("opt.vignette.note"));
         }
 
         private static void DrawShadowsTab()
         {
-            Section("Directional Sun Shadows");
-            ToggleRow("Enable Main Shadows", HylandBoostConfig.EnableMainShadows,
-                "Toggles outdoor sun shadows. Turning OFF gives a huge FPS boost, but makes the world look flat. (Safe • Very High FPS gain if Off)");
-            CycleIntRow("Main Shadow Resolution", HylandBoostConfig.MainShadowResolution,
+            Section(T("sec.dir_shadows"));
+            ToggleRow(T("opt.main_shadows.label"), HylandBoostConfig.EnableMainShadows, T("opt.main_shadows.note"));
+            CycleIntRow(T("opt.main_shad_res.label"), HylandBoostConfig.MainShadowResolution,
                 new[] { 256, 512, 1024, 2048, 4096 }, new[] { "256", "512", "1024", "2048", "4096" },
-                "Sharpness of sun shadows. 1024 is the best balance; 512 is great for low-end GPUs. (Safe • High FPS gain at 512-1024)");
-            SliderRow("Shadow Draw Distance", HylandBoostConfig.ShadowDistance, 15f, 150f, v => $"{v:0}m",
-                "How far away sun shadows appear. Lowering to 40-65m cuts heavy GPU & CPU shadow work. (Safe • High FPS gain)");
-            CycleIntRow("Shadow Cascades", HylandBoostConfig.ShadowCascades, new[] { 1, 2, 3, 4 }, new[] { "1", "2", "3", "4" },
-                "Number of shadow quality zones. 2 cascades cuts shadow passes in half vs 4; 1 is fastest. (Safe • High FPS gain)");
-            CycleIntRow("Soft Shadow Quality", HylandBoostConfig.SoftShadowQualityLevel,
-                new[] { 0, 1, 2, 3 }, new[] { "Off (Hard)", "Low", "Medium", "High" },
-                "Smooths jagged shadow edges. Low looks great and runs fast; Off gives hard shadows for max FPS. (Safe • Med FPS gain)");
+                T("opt.main_shad_res.note"));
+            SliderRow(T("opt.shad_dist.label"), HylandBoostConfig.ShadowDistance, 15f, 150f, v => $"{v:0}m", T("opt.shad_dist.note"));
+            CycleIntRow(T("opt.shad_cascades.label"), HylandBoostConfig.ShadowCascades, new[] { 1, 2, 3, 4 }, new[] { "1", "2", "3", "4" },
+                T("opt.shad_cascades.note"));
+            CycleIntRow(T("opt.soft_shad.label"), HylandBoostConfig.SoftShadowQualityLevel,
+                new[] { 0, 1, 2, 3 }, new[] { T("common.off_hard"), T("common.low"), T("common.medium"), T("common.high") },
+                T("opt.soft_shad.note"));
 
-            Section("Local / Point / Spot Lights");
-            ToggleRow("Enable Additional Light Shadows", HylandBoostConfig.EnableAdditionalLightShadows,
-                "Lets street lamps & indoor lights cast shadows. Turning OFF boosts night/indoor FPS significantly. (Safe • High FPS gain when Off)");
-            CycleIntRow("Additional Shadow Atlas", HylandBoostConfig.AdditionalShadowResolution,
+            Section(T("sec.local_lights"));
+            ToggleRow(T("opt.add_light_shad.label"), HylandBoostConfig.EnableAdditionalLightShadows, T("opt.add_light_shad.note"));
+            CycleIntRow(T("opt.add_shad_res.label"), HylandBoostConfig.AdditionalShadowResolution,
                 new[] { 256, 512, 1024, 2048 }, new[] { "256", "512", "1024", "2048" },
-                "Sharpness of lamp/indoor light shadows when enabled above. 512 is fast and clean. (Safe • Med FPS gain)");
-            CycleIntRow("Max Additional Lights Per Object", HylandBoostConfig.MaxAdditionalLightsPerObject,
+                T("opt.add_shad_res.note"));
+            CycleIntRow(T("opt.max_add_lights.label"), HylandBoostConfig.MaxAdditionalLightsPerObject,
                 new[] { 0, 1, 2, 4, 6, 8 }, new[] { "0", "1", "2", "4", "6", "8" },
-                "Limits how many nearby lamps can light up one surface at once. 2-4 saves heavy GPU shading at night. (Safe • Med-High FPS gain)");
-            SliderRow("Schedule I World Light Distance Scale", HylandBoostConfig.OptimizedLightDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
-                "Turns off far-away town & building lights sooner. Huge night-time FPS boost at 50-75%. (Safe • High FPS gain)");
-            SliderRow("Shadow LOD Distance Scale", HylandBoostConfig.ShadowLodDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
-                "Fades local light shadows out sooner at a distance. (Safe • Med FPS gain)");
+                T("opt.max_add_lights.note"));
+            SliderRow(T("opt.opt_light_scale.label"), HylandBoostConfig.OptimizedLightDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                T("opt.opt_light_scale.note"));
+            SliderRow(T("opt.shad_lod_scale.label"), HylandBoostConfig.ShadowLodDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                T("opt.shad_lod_scale.note"));
 
-            Section("Small Clutter Shadow Stripping");
-            ToggleRow("Disable Shadow Casting on Tiny Props", HylandBoostConfig.StripSmallPropShadows,
-                "Stops tiny bottles, trash, and small clutter from casting expensive shadows. Virtually invisible visually! (Safe • Med-High FPS gain)");
-            SliderRow("Small Prop Cutoff Radius", HylandBoostConfig.SmallPropShadowRadius, 0.10f, 1.50f, v => $"{v:0.00}m",
-                "Objects smaller than this radius won't cast shadows. 0.35-0.50m hides clutter shadows without touching furniture. (Safe)");
+            Section(T("sec.small_clutter"));
+            ToggleRow(T("opt.strip_small_shad.label"), HylandBoostConfig.StripSmallPropShadows, T("opt.strip_small_shad.note"));
+            SliderRow(T("opt.small_shad_rad.label"), HylandBoostConfig.SmallPropShadowRadius, 0.10f, 1.50f, v => $"{v:0.00}m",
+                T("opt.small_shad_rad.note"));
         }
 
         private static void DrawCullingTab()
         {
-            Section("Draw-Call Instancing & Camera Culling");
-            ToggleRow("Force GPU Instancing on Eligible Scene Materials", HylandBoostConfig.EnableGpuInstancingBoost,
-                "Batches identical props & buildings together once per scene load for faster rendering. Keep ON! (Safe • High FPS gain)");
-            ToggleRow("Mod-Safe Shader Allowlist (Protects Custom Mod Shaders)", HylandBoostConfig.StrictSafeShaderInstancing,
-                "Only applies instancing to verified Unity/Schedule I shaders so custom modded items never glitch. Keep ON! (Safe • Mod-safe)");
-            ToggleRow("Use Spherical Camera Layer Culling", HylandBoostConfig.EnableSphericalLayerCulling,
-                "Hides distant objects smoothly by true distance instead of screen edge, preventing corner pop-in. (Safe • Small FPS gain)");
-            SliderRow("Camera Far Clip Plane (0 = Vanilla)", HylandBoostConfig.FarClipDistance, 0f, 900f, v => v < 50f ? "Vanilla" : $"{v:0}m",
-                "Maximum view distance before far-away terrain stops drawing. 300-450m is great for Hyland Point. (Safe • Med FPS gain)");
-            SliderRow("Schedule I Layer Cull Scale (Trash/NPC/Items)", HylandBoostConfig.LayerCullScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
-                "Hides far-away trash, stored items, glass, and distant NPCs sooner. 65-80% boosts busy town FPS. (Safe • Med-High FPS gain)");
-            ToggleRow("Optimize Built-In Burst ShadowCasterCuller", HylandBoostConfig.OptimizeShadowCasterCuller,
-                "Ensures Schedule I's built-in off-screen shadow culler stays active and responsive. (Safe • Med FPS gain)");
+            Section(T("sec.instancing_culling"));
+            ToggleRow(T("opt.gpu_instancing.label"), HylandBoostConfig.EnableGpuInstancingBoost, T("opt.gpu_instancing.note"));
+            ToggleRow(T("opt.safe_shaders.label"), HylandBoostConfig.StrictSafeShaderInstancing, T("opt.safe_shaders.note"));
+            ToggleRow(T("opt.spherical_cull.label"), HylandBoostConfig.EnableSphericalLayerCulling, T("opt.spherical_cull.note"));
+            SliderRow(T("opt.far_clip.label"), HylandBoostConfig.FarClipDistance, 0f, 900f, v => v < 50f ? T("common.vanilla") : $"{v:0}m",
+                T("opt.far_clip.note"));
+            SliderRow(T("opt.layer_cull_scale.label"), HylandBoostConfig.LayerCullScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                T("opt.layer_cull_scale.note"));
+            ToggleRow(T("opt.shadow_culler.label"), HylandBoostConfig.OptimizeShadowCasterCuller, T("opt.shadow_culler.note"));
 
-            Section("Volumetric Light Beams (VLB) - Big GPU Win");
-            ToggleRow("Disable All Volumetric Light Beams", HylandBoostConfig.DisableVolumetricBeams,
-                "Removes glowing fog-cone beams from streetlamps & headlights. Huge night FPS boost on mid/low GPUs! (Safe • High GPU gain)");
-            SliderRow("Volumetric Beam Cull Distance", HylandBoostConfig.VolumetricBeamCullDistance, 10f, 120f, v => $"{v:0}m",
-                "Hides glowing light cones beyond this distance when beams are enabled. 30-45m looks great and runs fast. (Safe • Med FPS gain)");
-            ToggleRow("Disable Volumetric Dust Particles", HylandBoostConfig.DisableVolumetricDust,
-                "Removes tiny floating dust specks inside light beams that cause heavy GPU overdraw. Barely noticeable! (Safe • Med FPS gain)");
+            Section(T("sec.vlb"));
+            ToggleRow(T("opt.disable_vlb.label"), HylandBoostConfig.DisableVolumetricBeams, T("opt.disable_vlb.note"));
+            SliderRow(T("opt.vlb_dist.label"), HylandBoostConfig.VolumetricBeamCullDistance, 10f, 120f, v => $"{v:0}m",
+                T("opt.vlb_dist.note"));
+            ToggleRow(T("opt.disable_vlb_dust.label"), HylandBoostConfig.DisableVolumetricDust, T("opt.disable_vlb_dust.note"));
 
-            Section("Entities, Particles & World-Space UI");
-            SliderRow("NPC Avatar Cull Distance Scale", HylandBoostConfig.AvatarCullDistanceScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
-                "Hides very distant NPC body models sooner (NPCs still simulate normally!). 70-85% saves CPU/GPU. (Safe • Med FPS gain)");
-            ToggleRow("Cull Off-Screen NPC Animators", HylandBoostConfig.CullOffscreenAnimators,
-                "Stops calculating bone animations for NPCs behind you or off-screen. Free CPU win! (Safe • Med CPU gain)");
-            SliderRow("Particle System Cull Distance", HylandBoostConfig.ParticleCullDistance, 15f, 150f, v => $"{v:0}m",
-                "Hides smoke, sparks, and effects beyond this distance (never hides your own player effects). (Safe • Small-Med FPS gain)");
-            SliderRow("World-Space Canvas Cull Distance", HylandBoostConfig.WorldCanvasCullDistance, 10f, 80f, v => $"{v:0}m",
-                "Hides far-away floating world labels (automatically skips shops, stations, phones & mod UIs). (Safe • Small FPS gain)");
+            Section(T("sec.entities_ui"));
+            SliderRow(T("opt.avatar_cull.label"), HylandBoostConfig.AvatarCullDistanceScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                T("opt.avatar_cull.note"));
+            ToggleRow(T("opt.cull_animators.label"), HylandBoostConfig.CullOffscreenAnimators, T("opt.cull_animators.note"));
+            SliderRow(T("opt.particle_cull.label"), HylandBoostConfig.ParticleCullDistance, 15f, 150f, v => $"{v:0}m",
+                T("opt.particle_cull.note"));
+            SliderRow(T("opt.canvas_cull.label"), HylandBoostConfig.WorldCanvasCullDistance, 10f, 80f, v => $"{v:0}m",
+                T("opt.canvas_cull.note"));
         }
 
         private static void DrawCpuTab()
         {
-            Section("Stutter Elimination (Incremental Garbage Collector)");
-            ToggleRow("Optimize Incremental GC Time Slice", HylandBoostConfig.OptimizeIncrementalGc,
-                "Spreads memory cleanup across tiny slices so you get fewer sudden 20-40ms freeze spikes. (Safe • Cuts stutters)");
-            SliderRow("Incremental GC Slice Budget", HylandBoostConfig.IncrementalGcTimeSliceMs, 0.5f, 4.0f, v => $"{v:0.0} ms",
-                "Max milliseconds per frame spent cleaning memory. 1.0-1.5ms keeps frames smooth without backlog. (Safe • Stutter fix)");
+            Section(T("sec.gc"));
+            ToggleRow(T("opt.inc_gc.label"), HylandBoostConfig.OptimizeIncrementalGc, T("opt.inc_gc.note"));
+            SliderRow(T("opt.inc_gc_ms.label"), HylandBoostConfig.IncrementalGcTimeSliceMs, 0.5f, 4.0f, v => $"{v:0.0} ms",
+                T("opt.inc_gc_ms.note"));
 
-            Section("Asset Streaming & Upload");
-            CycleIntRow("Async Upload Time Slice", HylandBoostConfig.AsyncUploadTimeSliceMs, new[] { 2, 4, 6, 8 }, new[] { "2 ms", "4 ms", "6 ms", "8 ms" },
-                "Time per frame spent uploading new textures to GPU. 2-4ms reduces stutters when entering new areas. (Safe • Stutter fix)");
-            CycleIntRow("Async Upload Buffer Size", HylandBoostConfig.AsyncUploadBufferMb, new[] { 4, 8, 16, 32 }, new[] { "4 MB", "8 MB", "16 MB", "32 MB" },
-                "Memory buffer for texture streaming (auto-capped to 8MB on <=4GB GPUs). 16MB is ideal for 6GB+ GPUs. (Safe)");
+            Section(T("sec.streaming"));
+            CycleIntRow(T("opt.upload_slice.label"), HylandBoostConfig.AsyncUploadTimeSliceMs, new[] { 2, 4, 6, 8 },
+                new[] { "2 ms", "4 ms", "6 ms", "8 ms" }, T("opt.upload_slice.note"));
+            CycleIntRow(T("opt.upload_buf.label"), HylandBoostConfig.AsyncUploadBufferMb, new[] { 4, 8, 16, 32 },
+                new[] { "4 MB", "8 MB", "16 MB", "32 MB" }, T("opt.upload_buf.note"));
 
-            Section("Physics Engine (Advanced)");
-            ToggleRow("Disable Physics.autoSyncTransforms (Advanced)", HylandBoostConfig.DisableAutoSyncTransforms,
-                "Saves a little CPU by skipping instant collider syncs. CAUTION: Keep OFF if using mods that teleport items/NPCs!");
-            CycleFloatRow("Physics Tick Rate (Advanced)", HylandBoostConfig.PhysicsTickRateHz,
-                new[] { 0f, 50f, 40f, 30f }, new[] { "Vanilla", "50 Hz", "40 Hz", "30 Hz" },
-                "Lowers how often physics calculates per second. CAUTION: Keep Vanilla (50Hz) — lower values can change car/skateboard feel!");
+            Section(T("sec.physics"));
+            ToggleRow(T("opt.disable_autosync.label"), HylandBoostConfig.DisableAutoSyncTransforms, T("opt.disable_autosync.note"));
+            CycleFloatRow(T("opt.physics_hz.label"), HylandBoostConfig.PhysicsTickRateHz,
+                new[] { 0f, 50f, 40f, 30f }, new[] { T("common.vanilla"), "50 Hz", "40 Hz", "30 Hz" },
+                T("opt.physics_hz.note"));
         }
 
         private static void DrawProfilerTab()
         {
-            Section("Live Performance Status (Zero Background Telemetry)");
-            InfoRow("GPU Hardware", $"{SystemInfo.graphicsDeviceName} ({ModCompat.GpuVendorName}, {ModCompat.GpuVramMb} MB)");
-            InfoRow("Renderer Pipeline", UrpRendererOptimizer.ActiveRendererSummary);
-            InfoRow("Average / 1% Low FPS", $"{PerformanceMonitor.AverageFps:0.0} FPS / {PerformanceMonitor.OnePercentLowFps:0.0} FPS ({PerformanceMonitor.FrameTimeMs:0.00} ms)");
-            InfoRow("Hyland Boost Per-Frame Overhead", $"{PerformanceMonitor.ModTickMs:0.000} ms");
-            InfoRow("Managed Heap & GC", $"{PerformanceMonitor.ManagedHeapMb:0.0} MB (GC Gen 0/1/2: {PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count})");
+            Section(T("sec.live_perf"));
+            InfoRow(T("prof.gpu"), $"{SystemInfo.graphicsDeviceName} ({ModCompat.GpuVendorName}, {ModCompat.GpuVramMb} MB)");
+            InfoRow(T("prof.pipeline"), UrpRendererOptimizer.ActiveRendererSummary);
+            InfoRow(T("prof.fps_low"), $"{PerformanceMonitor.AverageFps:0.0} FPS / {PerformanceMonitor.OnePercentLowFps:0.0} FPS ({PerformanceMonitor.FrameTimeMs:0.00} ms)");
+            InfoRow(T("prof.mod_overhead"), $"{PerformanceMonitor.ModTickMs:0.000} ms");
+            InfoRow(T("prof.heap_gc"), $"{PerformanceMonitor.ManagedHeapMb:0.0} MB (GC 0/1/2: {PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count})");
+            InfoRow(T("prof.game_locale"), $"{HylandLocalization.GetNativeName(HylandLocalization.CurrentCode)} ({HylandLocalization.CurrentCode}) | {HylandLocalization.DetectedGameLocaleCode}");
 
-            Section("Active Hyland Boost Optimization Impact");
-            InfoRow("URP Pipeline Assets Tuned", $"{UrpRendererOptimizer.LastTunedUrpAssetCount}");
-            InfoRow("Materials GPU-Instanced", $"+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted} (scanned {BatchingAndInstancingOptimizer.ScannedRendererCount} renderers)");
-            InfoRow("Small Clutter Shadows Stripped", $"{BatchingAndInstancingOptimizer.SmallPropShadowsStripped}");
-            InfoRow("Schedule I OptimizedLights Tuned", $"{SmartCullingOptimizer.OptimizedLightsTuned}");
-            InfoRow("Burst ShadowCasterCuller", $"{SmartCullingOptimizer.StaticShadowCastersCulled} / {SmartCullingOptimizer.StaticShadowCastersTotal} culled");
-            InfoRow("Volumetric Beams / Dust Culled", $"{SmartCullingOptimizer.VolumetricBeamsCulled} beams / {SmartCullingOptimizer.VolumetricDustCulled} dust");
-            InfoRow("Avatars Tuned / Animators Culled", $"{SmartCullingOptimizer.AvatarsTuned} / {SmartCullingOptimizer.AnimatorsCulled}");
-            InfoRow("Particles / World Canvases Culled", $"{SmartCullingOptimizer.ParticlesCulled} / {SmartCullingOptimizer.WorldCanvasesCulled}");
-            InfoRow("Harmony Integration Hooks", CpuAndMemoryOptimizer.HarmonyPatched ? "Active (Priority.Last)" : "Inactive");
-            InfoRow("Detected Mod Coexistence", ModCompat.DetectedModsSummary);
-            InfoRow("Mid-Save Removal Safety", "100% Safe (Zero Save-File Writes)");
+            Section(T("sec.opt_impact"));
+            InfoRow(T("prof.urp_tuned"), $"{UrpRendererOptimizer.LastTunedUrpAssetCount}");
+            InfoRow(T("prof.mats_instanced"), F("prof.mats_instanced_val", BatchingAndInstancingOptimizer.InstancedMaterialsBoosted, BatchingAndInstancingOptimizer.ScannedRendererCount));
+            InfoRow(T("prof.small_shad"), $"{BatchingAndInstancingOptimizer.SmallPropShadowsStripped}");
+            InfoRow(T("prof.opt_lights"), $"{SmartCullingOptimizer.OptimizedLightsTuned}");
+            InfoRow(T("prof.shadow_culler"), F("prof.shadow_culler_val", SmartCullingOptimizer.StaticShadowCastersCulled, SmartCullingOptimizer.StaticShadowCastersTotal));
+            InfoRow(T("prof.vlb_dust"), F("prof.vlb_dust_val", SmartCullingOptimizer.VolumetricBeamsCulled, SmartCullingOptimizer.VolumetricDustCulled));
+            InfoRow(T("prof.avatars_anims"), $"{SmartCullingOptimizer.AvatarsTuned} / {SmartCullingOptimizer.AnimatorsCulled}");
+            InfoRow(T("prof.particles_canvases"), $"{SmartCullingOptimizer.ParticlesCulled} / {SmartCullingOptimizer.WorldCanvasesCulled}");
+            InfoRow(T("prof.harmony"), CpuAndMemoryOptimizer.HarmonyPatched ? T("common.active_priority") : T("common.inactive"));
+            InfoRow(T("prof.compat"), string.Equals(ModCompat.DetectedModsSummary, "Standalone", StringComparison.Ordinal) ? T("common.standalone") : ModCompat.DetectedModsSummary);
+            InfoRow(T("prof.save_safety"), T("common.safe_zero_writes"));
 
-            Section("Troubleshooting Debug Log (Opt-In)");
+            Section(T("sec.debug_log"));
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Enable Troubleshooting Debug Log", _labelStyle);
+            GUILayout.Label(T("opt.debug_log.label"), _labelStyle);
             GUILayout.FlexibleSpace();
             bool dbgOn = HylandBoostConfig.EnableDebugLog.Value;
-            if (GUILayout.Button(dbgOn ? "ON" : "OFF", dbgOn ? _accentButtonStyle : _buttonStyle, GUILayout.Width(76f), GUILayout.Height(22f)))
+            if (GUILayout.Button(dbgOn ? T("common.on") : T("common.off"), dbgOn ? _accentButtonStyle : _buttonStyle, GUILayout.Width(76f), GUILayout.Height(22f)))
             {
                 HylandBoostConfig.EnableDebugLog.Value = !dbgOn;
                 DebugProfilerLogger.SyncEnabledState();
@@ -504,17 +566,20 @@ namespace HylandBoost.UI
 
             if (HylandBoostConfig.EnableDebugLog.Value)
             {
-                InfoRow("Log Path", string.IsNullOrEmpty(DebugProfilerLogger.LogFilePath) ? "UserData/HylandBoost/debug.log" : DebugProfilerLogger.LogFilePath);
-                InfoRow("Snapshots Written", $"{DebugProfilerLogger.SnapshotCount} (Last: {DebugProfilerLogger.LastSnapshotTime})");
+                InfoRow(T("prof.log_path"), string.IsNullOrEmpty(DebugProfilerLogger.LogFilePath) ? "UserData/HylandBoost/debug.log" : DebugProfilerLogger.LogFilePath);
+                string lastSnap = string.Equals(DebugProfilerLogger.LastSnapshotTime, "None", StringComparison.Ordinal)
+                    ? T("common.none")
+                    : DebugProfilerLogger.LastSnapshotTime;
+                InfoRow(T("prof.snapshots"), F("prof.snapshots_val", DebugProfilerLogger.SnapshotCount, lastSnap));
                 GUILayout.Space(4f);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Dump Troubleshooting Profile Now", _accentButtonStyle, GUILayout.Width(240f), GUILayout.Height(26f)))
+                if (GUILayout.Button(T("prof.btn_dump"), _accentButtonStyle, GUILayout.MinWidth(240f), GUILayout.Height(26f), GUILayout.ExpandWidth(false)))
                     DebugProfilerLogger.DumpFullProfile("MANUAL_UI");
                 GUILayout.EndHorizontal();
             }
             else
             {
-                GUILayout.Label("<color=#90A4AE>Disabled (zero disk I/O). Turn ON only when creating a debug.log for troubleshooting.</color>", _labelStyle);
+                GUILayout.Label($"<color=#90A4AE>{T("prof.disabled_hint")}</color>", _labelStyle);
             }
         }
 
@@ -527,7 +592,7 @@ namespace HylandBoost.UI
         private static void InfoRow(string label, string value)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label, _labelStyle, GUILayout.Width(250f));
+            GUILayout.Label(label, _labelStyle, GUILayout.Width(275f));
             GUILayout.Label($"<b>{value}</b>", _valueStyle);
             GUILayout.EndHorizontal();
         }
@@ -538,7 +603,7 @@ namespace HylandBoost.UI
             GUILayout.Label(label, _labelStyle);
             GUILayout.FlexibleSpace();
             bool cur = entry.Value;
-            if (GUILayout.Button(cur ? "ON" : "OFF", cur ? _accentButtonStyle : _buttonStyle, GUILayout.Width(76f), GUILayout.Height(22f)))
+            if (GUILayout.Button(cur ? T("common.on") : T("common.off"), cur ? _accentButtonStyle : _buttonStyle, GUILayout.Width(76f), GUILayout.Height(22f)))
             {
                 entry.Value = !cur;
                 bool keepPreset = entry == HylandBoostConfig.ModEnabled ||
@@ -554,10 +619,10 @@ namespace HylandBoost.UI
         private static void SliderRow(string label, MelonLoader.MelonPreferences_Entry<float> entry, float min, float max, Func<float, string> fmt, string note = null)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label, _labelStyle, GUILayout.Width(290f));
+            GUILayout.Label(label, _labelStyle, GUILayout.ExpandWidth(true));
             float cur = entry.Value;
-            float next = GUILayout.HorizontalSlider(cur, min, max, GUILayout.Width(210f));
-            GUILayout.Label(fmt(next), _valueStyle, GUILayout.Width(75f));
+            float next = GUILayout.HorizontalSlider(cur, min, max, GUILayout.Width(190f));
+            GUILayout.Label(fmt(next), _valueStyle, GUILayout.Width(80f));
             GUILayout.EndHorizontal();
 
             if (Mathf.Abs(next - cur) > 0.005f)
@@ -574,8 +639,8 @@ namespace HylandBoost.UI
             GUILayout.Label(label, _labelStyle);
             GUILayout.FlexibleSpace();
             int idx = Array.IndexOf(values, entry.Value);
-            string disp = idx >= 0 ? names[idx] : entry.Value.ToString();
-            if (GUILayout.Button(disp, _buttonStyle, GUILayout.Width(130f), GUILayout.Height(22f)))
+            string disp = idx >= 0 ? names[idx] : entry.Value.ToString(CultureInfo.InvariantCulture);
+            if (GUILayout.Button(disp, _buttonStyle, GUILayout.MinWidth(145f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
             {
                 int nextIdx = (idx + 1) % values.Length;
                 entry.Value = values[nextIdx];
@@ -594,7 +659,7 @@ namespace HylandBoost.UI
             int idx = 0;
             for (int i = 0; i < values.Length; i++)
                 if (Mathf.Abs(values[i] - entry.Value) < 0.5f) { idx = i; break; }
-            if (GUILayout.Button(names[idx], _buttonStyle, GUILayout.Width(130f), GUILayout.Height(22f)))
+            if (GUILayout.Button(names[idx], _buttonStyle, GUILayout.MinWidth(145f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
             {
                 int nextIdx = (idx + 1) % values.Length;
                 entry.Value = values[nextIdx];
@@ -625,9 +690,101 @@ namespace HylandBoost.UI
             _autoSaveDueTime = Time.realtimeSinceStartup + 0.35f;
         }
 
+        private static Font GetDynamicFontForScript(LocaleScript script)
+        {
+            if (_scriptFonts.TryGetValue(script, out Font cached) && UnitySafe.IsAlive(cached))
+                return cached;
+
+            try
+            {
+                if (_installedOsFonts == null)
+                {
+                    _installedOsFonts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var osNames = Font.GetOSInstalledFontNames();
+                    if (osNames != null)
+                    {
+                        for (int i = 0; i < osNames.Length; i++)
+                        {
+                            if (!string.IsNullOrEmpty(osNames[i]))
+                                _installedOsFonts.Add(osNames[i]);
+                        }
+                    }
+                }
+
+                string[] candidates = script switch
+                {
+                    LocaleScript.Japanese => new[]
+                    {
+                        "Yu Gothic UI", "Meiryo UI", "Meiryo", "MS UI Gothic",
+                        "Noto Sans CJK JP", "Microsoft YaHei UI", "Segoe UI", "Noto Sans", "Arial"
+                    },
+                    LocaleScript.ChineseSimplified => new[]
+                    {
+                        "Microsoft YaHei UI", "Microsoft YaHei", "DengXian", "SimHei",
+                        "Noto Sans CJK SC", "Yu Gothic UI", "Segoe UI", "Noto Sans", "Arial"
+                    },
+                    _ => new[]
+                    {
+                        "Segoe UI", "Noto Sans", "Liberation Sans", "DejaVu Sans", "Arial", "Tahoma"
+                    }
+                };
+
+                var matched = new List<string>(candidates.Length);
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    if (_installedOsFonts.Contains(candidates[i]))
+                        matched.Add(candidates[i]);
+                }
+
+                if (matched.Count > 0)
+                {
+                    var il2Arr = new Il2CppStringArray(matched.Count);
+                    for (int i = 0; i < matched.Count; i++)
+                        il2Arr[i] = matched[i];
+
+                    var font = Font.CreateDynamicFontFromOSFont(il2Arr, 14);
+                    if (UnitySafe.IsAlive(font))
+                    {
+                        font.hideFlags = HideFlags.HideAndDontSave;
+                        _scriptFonts[script] = font;
+                        return font;
+                    }
+                }
+            }
+            catch { }
+
+            return null;
+        }
+
+        private static void ApplyFontToStyles(Font font)
+        {
+            if (_headerStyle != null) _headerStyle.font = font;
+            if (_subHeaderStyle != null) _subHeaderStyle.font = font;
+            if (_labelStyle != null) _labelStyle.font = font;
+            if (_noteStyle != null) _noteStyle.font = font;
+            if (_valueStyle != null) _valueStyle.font = font;
+            if (_badgeStyle != null) _badgeStyle.font = font;
+            if (_buttonStyle != null) _buttonStyle.font = font;
+            if (_accentButtonStyle != null) _accentButtonStyle.font = font;
+            if (_tabStyle != null) _tabStyle.font = font;
+            if (_tabActiveStyle != null) _tabActiveStyle.font = font;
+            if (_hudTextStyle != null) _hudTextStyle.font = font;
+        }
+
         private static void EnsureStyles()
         {
-            if (_stylesReady && UnitySafe.IsAlive(_bgDark)) return;
+            LocaleScript targetScript = HylandLocalization.CurrentScript;
+
+            if (_stylesReady && UnitySafe.IsAlive(_bgDark))
+            {
+                if (_stylesScript != targetScript)
+                {
+                    _stylesScript = targetScript;
+                    ApplyFontToStyles(GetDynamicFontForScript(targetScript));
+                    _nextHudTextRefresh = 0f;
+                }
+                return;
+            }
 
             _bgDark = MakeTex(new Color(0.08f, 0.10f, 0.12f, 0.96f));
             _bgPanel = MakeTex(new Color(0.11f, 0.14f, 0.17f, 0.95f));
@@ -665,6 +822,7 @@ namespace HylandBoost.UI
             {
                 fontSize = 12,
                 richText = true,
+                wordWrap = true,
                 alignment = TextAnchor.MiddleLeft
             };
             _labelStyle.normal.textColor = new Color(0.88f, 0.91f, 0.94f, 1f);
@@ -696,7 +854,8 @@ namespace HylandBoost.UI
             _buttonStyle = new GUIStyle(GUI.skin.button)
             {
                 fontSize = 12,
-                richText = true
+                richText = true,
+                padding = new RectOffset(8, 8, 2, 2)
             };
             _buttonStyle.normal.background = _bgButton;
             _buttonStyle.hover.background = _bgButtonHover;
@@ -721,6 +880,8 @@ namespace HylandBoost.UI
             };
             _hudTextStyle.normal.textColor = new Color(0.92f, 0.95f, 0.98f, 1f);
 
+            _stylesScript = targetScript;
+            ApplyFontToStyles(GetDynamicFontForScript(targetScript));
             _stylesReady = true;
         }
 

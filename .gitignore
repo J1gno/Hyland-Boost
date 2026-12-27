@@ -5,6 +5,7 @@ dist/
 *.dll
 *.pdb
 *.nupkg
+*.zip
 
 # IDE & Editor files
 .vs/
