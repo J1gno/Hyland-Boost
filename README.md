@@ -1,7 +1,5 @@
 # Hyland Boost
 
-![Hyland Boost — FPS & Smoothness Mod for Schedule I](assets/HylandBoost_Header_1300x372.jpg)
-
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![Author: J1gno](https://img.shields.io/badge/Author-J1gno-58c4ff)
 ![Game: Schedule I](https://img.shields.io/badge/Game-Schedule%20I%20(IL2CPP)-2fc4b2)
