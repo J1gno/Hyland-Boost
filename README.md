@@ -1,5 +1,7 @@
 # Hyland Boost
 
+![Hyland Boost — FPS & Smoothness Mod for Schedule I](assets/HylandBoost_Header_1300x372.jpg)
+
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![Author: J1gno](https://img.shields.io/badge/Author-J1gno-58c4ff)
 ![Game: Schedule I](https://img.shields.io/badge/Game-Schedule%20I%20(IL2CPP)-2fc4b2)
@@ -60,15 +62,3 @@ Requires **.NET SDK 6.0+** and a local **Schedule I** install with MelonLoader i
 
 ```powershell
 dotnet build -c Release
-```
-
-Custom game directory:
-
-```powershell
-dotnet build -c Release -p:ScheduleIGameDir="D:\SteamLibrary\steamapps\common\Schedule I"
-```
-
----
-
-## License
-Licensed under **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE). Forks and derivatives must credit **J1gno** and remain open source under GPL-3.0.
