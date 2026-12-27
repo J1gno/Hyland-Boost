@@ -12,12 +12,7 @@ using UnityEngine;
 
 namespace HylandBoost.Modules
 {
-    /// <summary>
-    /// Schedule I-native + Unity spatial culling engine.
-    /// Integrates cleanly with PlayerCamera layer culling, OptimizedLight, ShadowCasterCuller,
-    /// ShadowLODController, VolumetricLightBeam (SD/HD/Dust), Avatar culling, Animators,
-    /// ParticleSystems, and world-space Canvases using time-sliced round-robin updates.
-    /// </summary>
+    // Contributors: Add new Schedule I culling targets here (cache Transform/Component refs upfront to avoid per-frame GetComponent calls).
     public static class SmartCullingOptimizer
     {
         public static int OptimizedLightsTuned { get; private set; }
@@ -134,8 +129,6 @@ namespace HylandBoost.Modules
                 var dists = cam.layerCullDistances;
                 if (dists != null && dists.Length == 32 && UnitySafe.IsAlive(pcam))
                 {
-                    // Recompute cleanly from PlayerCamera's vanilla constants scaled by LayerCullScale
-                    // so repeated calls never compound-shrink!
                     SetLayerDistanceIfValid(dists, "Trash", PlayerCamera.TrashCullDistance * scale);
                     SetLayerDistanceIfValid(dists, "NPC", PlayerCamera.NPCCullDistance * scale);
                     SetLayerDistanceIfValid(dists, "StoredItem", PlayerCamera.StoredItemCullDistance * scale);
@@ -194,7 +187,6 @@ namespace HylandBoost.Modules
 
         private static void ApplyShadowSystems()
         {
-            // 1. Schedule I's Burst-backed ShadowCasterCuller
             try
             {
                 var culler = ShadowCasterCuller.Instance;
@@ -213,7 +205,6 @@ namespace HylandBoost.Modules
             }
             catch { }
 
-            // 2. ShadowLODController
             try
             {
                 var lods = UnityEngine.Object.FindObjectsByType<ShadowLODController>(
@@ -246,7 +237,6 @@ namespace HylandBoost.Modules
             }
             catch { }
 
-            // 3. LightShadowCullingDistanceSetter
             try
             {
                 var setters = UnityEngine.Object.FindObjectsByType<LightShadowCullingDistanceSetter>(
@@ -432,7 +422,6 @@ namespace HylandBoost.Modules
                 _particleCursor = 0;
                 _canvasCursor = 0;
                 _cachesBuilt = true;
-                // Only refresh periodically on a very long interval to avoid FindObjectsByType hitches
                 _nextCacheRefreshTime = Time.realtimeSinceStartup + 180f;
             }
             catch
@@ -475,7 +464,6 @@ namespace HylandBoost.Modules
 
             float now = Time.realtimeSinceStartup;
 
-            // Live ShadowCasterCuller stats sync (cheap integer read)
             if (now >= _nextStaticSyncTime)
             {
                 _nextStaticSyncTime = now + 1.0f;
@@ -644,7 +632,6 @@ namespace HylandBoost.Modules
         {
             try
             {
-                // Restore cameras
                 if (PlayerCamera.InstanceExists && UnitySafe.IsAlive(PlayerCamera.Instance))
                 {
                     var pcam = PlayerCamera.Instance;
@@ -657,7 +644,6 @@ namespace HylandBoost.Modules
                     pcam.ApplyLayerCullDistances();
                 }
 
-                // Restore OptimizedLights
                 var lights = UnityEngine.Object.FindObjectsByType<OptimizedLight>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                 if (lights != null)
                 {
@@ -673,7 +659,6 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                // Restore ShadowLODs
                 var lods = UnityEngine.Object.FindObjectsByType<ShadowLODController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                 if (lods != null)
                 {
@@ -691,7 +676,6 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                // Restore Avatars
                 var avatars = UnityEngine.Object.FindObjectsByType<Il2CppScheduleOne.AvatarFramework.Avatar>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                 if (avatars != null)
                 {
@@ -707,7 +691,6 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                // Restore Animators
                 var anims = UnityEngine.Object.FindObjectsByType<Animator>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                 if (anims != null)
                 {
@@ -720,7 +703,6 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                // Restore VLB, Particles, World Canvases
                 for (int i = 0; i < _vlbSd.Length; i++)
                     if (UnitySafe.IsAlive(_vlbSd[i].Beam) && _culledByModVlbSd.Contains(_vlbSd[i].Id))
                         _vlbSd[i].Beam.enabled = true;

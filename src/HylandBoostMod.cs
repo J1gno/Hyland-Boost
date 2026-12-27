@@ -12,7 +12,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(HylandBoostMod), "HylandBoost", "1.0.0", "J1gno", "https://github.com/J1gno/Hyland-Boost")]
+// Contributors: Update version here and in HylandBoost.csproj when cutting a release.
+[assembly: MelonInfo(typeof(HylandBoostMod), "Hyland Boost", "1.0.0", "J1gno", "https://github.com/J1gno/Hyland-Boost")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 
 namespace HylandBoost
@@ -26,7 +27,6 @@ namespace HylandBoost
         private bool _pendingSceneApply;
         private float _nextPostProcessSyncTime;
 
-        // Cached parsed hotkeys (zero per-frame Enum.TryParse string allocations)
         private static string _cachedMenuKeyStr;
         private static Key _cachedMenuKey;
         private static KeyCode _cachedMenuKeyCode;
@@ -42,7 +42,7 @@ namespace HylandBoost
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
             {
                 _headlessDisabled = true;
-                LoggerInstance.Msg("Headless / Dedicated Server detected — HylandBoost staying inactive.");
+                LoggerInstance.Msg("Headless / Dedicated Server detected — Hyland Boost staying inactive.");
                 return;
             }
 
@@ -56,7 +56,7 @@ namespace HylandBoost
             _initialized = true;
 
             LoggerInstance.Msg("==================================================");
-            LoggerInstance.Msg($" HylandBoost v1.0.0 for Schedule I ({ModCompat.GpuVendorName} / IL2CPP / URP)");
+            LoggerInstance.Msg($" Hyland Boost v1.0.0 by J1gno ({ModCompat.GpuVendorName} / IL2CPP / URP)");
             LoggerInstance.Msg($" Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Settings | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Cycle Preset");
             LoggerInstance.Msg(" Client-side only & zero save-file data (safe to remove mid-save)");
             LoggerInstance.Msg("==================================================");
@@ -64,8 +64,6 @@ namespace HylandBoost
 
         public override void OnPreferencesSaved()
         {
-            // Sync live when user edits HylandBoost settings in ModManagerPlus, Mod Manager - Phone App, or config file.
-            // Skip early startup saves before the game reaches Menu/Main.
             if (_headlessDisabled || !_initialized || HylandBoostConfig.IsSavingInternally) return;
             RefreshHotkeyCache();
             string scene = SceneManager.GetActiveScene().name ?? string.Empty;
@@ -98,7 +96,6 @@ namespace HylandBoost
             SmartCullingOptimizer.OnSceneLoaded();
             DebugProfilerLogger.OnSceneLoaded(sceneName);
 
-            // Wait briefly for Schedule I managers (Settings, PlayerCamera, PostProcessingManager) to finish Awake/Start
             _pendingSceneApply = true;
             _nextSceneApplyTime = Time.realtimeSinceStartup + 1.5f;
             _nextPostProcessSyncTime = Time.realtimeSinceStartup + 4.0f;
@@ -133,7 +130,6 @@ namespace HylandBoost
                     PerformanceMonitor.ModTickMs = (float)_tickStopwatch.Elapsed.TotalMilliseconds;
                 }
 
-                // Lightweight periodic sync so dynamic game events don't re-enable disabled post-processing
                 if (now >= _nextPostProcessSyncTime)
                 {
                     _nextPostProcessSyncTime = now + 4.0f;
@@ -193,7 +189,7 @@ namespace HylandBoost
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[HylandBoost] ApplyAllOptimizations failed: {ex}");
+                MelonLogger.Error($"ApplyAllOptimizations failed: {ex}");
             }
         }
 

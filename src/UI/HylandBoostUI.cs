@@ -8,10 +8,7 @@ using UnityEngine;
 
 namespace HylandBoost.UI
 {
-    /// <summary>
-    /// Clean dark tabbed Video Settings overlay (F9) and compact live Performance HUD (F8).
-    /// Zero allocations or IMGUI work when both HUD and Menu are closed.
-    /// </summary>
+    // Contributors: Add new controls in the matching Draw*Tab() method to keep the F9 overlay synced with ModManagerPlus.
     public static class HylandBoostUI
     {
         public static bool IsMenuOpen { get; private set; }
@@ -23,7 +20,6 @@ namespace HylandBoost.UI
         private static bool _stylesReady;
         private static bool _dirty;
 
-        // Cached HUD text lines (rebuilt at ~3Hz instead of 2x per frame in OnGUI)
         private static float _nextHudTextRefresh;
         private static string _hudLine1 = string.Empty;
         private static string _hudLine2 = string.Empty;
@@ -37,7 +33,6 @@ namespace HylandBoost.UI
         private static bool _prevCursorVisible;
         private static bool _freedPlayerMouse;
 
-        // Cached textures & styles (zero per-frame allocations)
         private static Texture2D _bgDark;
         private static Texture2D _bgPanel;
         private static Texture2D _bgAccent;
@@ -76,8 +71,6 @@ namespace HylandBoost.UI
                     _prevCursorVisible = Cursor.visible;
                     _freedPlayerMouse = false;
 
-                    // Only ask PlayerCamera to free the mouse if the cursor was actually locked
-                    // (avoids fighting ModManagerPlus, pause menu, phone, or other mod UIs).
                     if (_prevLockState == CursorLockMode.Locked &&
                         PlayerCamera.InstanceExists && UnitySafe.IsAlive(PlayerCamera.Instance))
                     {
@@ -88,7 +81,6 @@ namespace HylandBoost.UI
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;
 
-                    // Center nicely on screen
                     float w = Mathf.Min(720f, Screen.width - 40f);
                     float h = Mathf.Min(560f, Screen.height - 40f);
                     _windowRect = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
@@ -102,7 +94,6 @@ namespace HylandBoost.UI
                         _dirty = false;
                     }
 
-                    // Only re-lock the cursor if WE unlocked it and no game UI element is currently active
                     if (_freedPlayerMouse && PlayerCamera.InstanceExists && UnitySafe.IsAlive(PlayerCamera.Instance))
                     {
                         if (PlayerCamera.Instance.ActiveUIElementCount == 0)
@@ -151,7 +142,7 @@ namespace HylandBoost.UI
                                 : "#FF5252";
                 string status = HylandBoostConfig.ModEnabled.Value ? HylandBoostConfig.ActivePreset.Value : "VANILLA";
 
-                _hudLine1 = $"<b><color=#79E2B6>HYLANDBOOST</color></b> <color=#9EABB8>[{status}]</color>  <color={fpsColor}><b>{PerformanceMonitor.AverageFps:0} FPS</b></color>";
+                _hudLine1 = $"<b><color=#4ade80>HYLAND BOOST</color></b> <color=#9EABB8>[{status}]</color>  <color={fpsColor}><b>{PerformanceMonitor.AverageFps:0} FPS</b></color>";
                 _hudLine2 = $"Frame: <b>{PerformanceMonitor.FrameTimeMs:0.0}ms</b> | 1% Low: <b>{PerformanceMonitor.OnePercentLowFps:0}</b>";
                 _hudLine3 = $"Heap: <b>{PerformanceMonitor.ManagedHeapMb:0}MB</b> | Mod: <b>{PerformanceMonitor.ModTickMs:0.00}ms</b> | {HylandBoostConfig.MenuHotkey.Value}: Menu";
 
@@ -191,9 +182,8 @@ namespace HylandBoost.UI
         {
             GUILayout.BeginVertical();
 
-            // Header bar
             GUILayout.BeginHorizontal();
-            GUILayout.Label("<b><color=#79E2B6>HYLANDBOOST</color></b> <color=#B0BEC5>for Schedule I</color>", _headerStyle);
+            GUILayout.Label("<b><color=#4ade80>HYLAND BOOST</color></b> <color=#B0BEC5>v1.0.0 by J1gno</color>", _headerStyle);
             GUILayout.FlexibleSpace();
             GUILayout.Label(
                 $"<color=#69F0AE><b>{PerformanceMonitor.AverageFps:0} FPS</b></color> ({PerformanceMonitor.FrameTimeMs:0.0}ms) | {ModCompat.GpuVendorName}",
@@ -204,7 +194,6 @@ namespace HylandBoost.UI
 
             GUILayout.Space(4f);
 
-            // Preset Strip
             GUILayout.BeginHorizontal(_panelStyle);
             GUILayout.Label("<b>Presets:</b>", _labelStyle, GUILayout.Width(65f));
             DrawPresetButton("Vanilla", HylandPreset.Vanilla);
@@ -216,7 +205,6 @@ namespace HylandBoost.UI
 
             GUILayout.Space(6f);
 
-            // Tabs
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Tabs.Length; i++)
             {
@@ -227,7 +215,6 @@ namespace HylandBoost.UI
 
             GUILayout.Space(6f);
 
-            // Scrollable tab content
             _scrollPos = GUILayout.BeginScrollView(_scrollPos, _panelStyle, GUILayout.ExpandHeight(true));
             switch (_activeTab)
             {
@@ -242,7 +229,6 @@ namespace HylandBoost.UI
 
             GUILayout.Space(6f);
 
-            // Footer bar
             GUILayout.BeginHorizontal();
             GUILayout.Label($"<color=#90A4AE>Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Menu | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Preset (editable in MelonPreferences)</color>", _labelStyle);
             GUILayout.FlexibleSpace();
@@ -277,7 +263,7 @@ namespace HylandBoost.UI
         private static void DrawGeneralTab()
         {
             Section("Master Controls");
-            ToggleRow("Enable HylandBoost Engine", HylandBoostConfig.ModEnabled);
+            ToggleRow("Enable Hyland Boost Engine", HylandBoostConfig.ModEnabled);
             ToggleRow("Show Performance HUD (F8)", HylandBoostConfig.ShowPerformanceHud);
             ToggleRow("Show Detailed Telemetry in HUD (Shift+F8)", HylandBoostConfig.ShowDetailedHud);
             ToggleRow("Write Profile Telemetry to UserData/HylandBoost/debug.log", HylandBoostConfig.EnableDebugLog);
@@ -300,7 +286,7 @@ namespace HylandBoost.UI
             ToggleRow("Enable URP Dynamic Batching", HylandBoostConfig.EnableDynamicBatching);
             ToggleRow("Fast sRGB & Discard Render Store Actions", HylandBoostConfig.FastSrgbAndDiscardStore);
             CycleIntRow("MSAA Samples", HylandBoostConfig.MsaaSamples, new[] { 1, 2, 4 }, new[] { "Off", "2x", "4x" });
-            CycleIntRow("Camera Anti-Aliasing", HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2 }, new[] { "Default", "Off", "FXAA", "SMAA" });
+            CycleIntRow("Camera Anti-Aliasing", HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2, 3 }, new[] { "Default", "Off", "FXAA", "SMAA", "TAA" });
             ToggleRow("HDR Rendering", HylandBoostConfig.AllowHdr);
             ToggleRow("Camera Depth Texture", HylandBoostConfig.AllowDepthTexture);
             ToggleRow("Camera Opaque Texture", HylandBoostConfig.AllowOpaqueTexture);
@@ -395,10 +381,10 @@ namespace HylandBoost.UI
             InfoRow("GPU Hardware", $"{SystemInfo.graphicsDeviceName} ({ModCompat.GpuVendorName}, {ModCompat.GpuVramMb} MB)");
             InfoRow("Renderer Pipeline", UrpRendererOptimizer.ActiveRendererSummary);
             InfoRow("Average / 1% Low FPS", $"{PerformanceMonitor.AverageFps:0.0} FPS / {PerformanceMonitor.OnePercentLowFps:0.0} FPS ({PerformanceMonitor.FrameTimeMs:0.00} ms)");
-            InfoRow("HylandBoost Per-Frame Overhead", $"{PerformanceMonitor.ModTickMs:0.000} ms");
+            InfoRow("Hyland Boost Per-Frame Overhead", $"{PerformanceMonitor.ModTickMs:0.000} ms");
             InfoRow("Managed Heap & GC", $"{PerformanceMonitor.ManagedHeapMb:0.0} MB (GC Gen 0/1/2: {PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count})");
 
-            Section("Active HylandBoost Optimization Impact");
+            Section("Active Hyland Boost Optimization Impact");
             InfoRow("URP Pipeline Assets Tuned", $"{UrpRendererOptimizer.LastTunedUrpAssetCount}");
             InfoRow("Materials GPU-Instanced", $"+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted} (scanned {BatchingAndInstancingOptimizer.ScannedRendererCount} renderers)");
             InfoRow("Small Clutter Shadows Stripped", $"{BatchingAndInstancingOptimizer.SmallPropShadowsStripped}");
@@ -440,12 +426,10 @@ namespace HylandBoost.UI
             }
         }
 
-        // --- Reusable UI Controls ---
-
         private static void Section(string title)
         {
             GUILayout.Space(6f);
-            GUILayout.Label($"<b><color=#79E2B6>{title}</color></b>", _subHeaderStyle);
+            GUILayout.Label($"<b><color=#4ade80>{title}</color></b>", _subHeaderStyle);
         }
 
         private static void InfoRow(string label, string value)

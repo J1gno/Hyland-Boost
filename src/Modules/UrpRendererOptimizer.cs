@@ -13,6 +13,7 @@ using UnityGraphicsSettings = UnityEngine.Rendering.GraphicsSettings;
 
 namespace HylandBoost.Modules
 {
+    // Contributors: Add URP or post-processing overrides here (snapshot originals in EngineStateBackup).
     public static class UrpRendererOptimizer
     {
         public static int LastTunedUrpAssetCount { get; private set; }
@@ -104,14 +105,11 @@ namespace HylandBoost.Modules
                 if (HylandBoostConfig.FastSrgbAndDiscardStore.Value)
                 {
                     urp.m_UseFastSRGBLinearConversion = true;
-                    // On desktop NVIDIA/AMD/Intel D3D11 drivers, Auto is safer and avoids
-                    // unnecessary store/clear resolves compared to Discard (which targets mobile TBDR GPUs).
                     urp.storeActionsOptimization = ModCompat.IsNvidiaGpu
                         ? StoreActionsOptimization.Auto
                         : StoreActionsOptimization.Discard;
                 }
 
-                // Render scale + AMD FSR 1.0 upscaling
                 float scale = Mathf.Clamp(HylandBoostConfig.RenderScale.Value, 0.50f, 1.00f);
                 urp.renderScale = scale;
                 if (scale < 0.999f && HylandBoostConfig.UseFsrUpscaling.Value)
@@ -125,7 +123,6 @@ namespace HylandBoost.Modules
                     urp.upscalingFilter = UpscalingFilterSelection.Auto;
                 }
 
-                // Buffers & MSAA
                 int msaa = HylandBoostConfig.MsaaSamples.Value;
                 urp.msaaSampleCount = (msaa == 4 || msaa == 2) ? msaa : 1;
                 urp.supportsHDR = HylandBoostConfig.AllowHdr.Value;
@@ -133,7 +130,6 @@ namespace HylandBoost.Modules
                 urp.supportsCameraOpaqueTexture = HylandBoostConfig.AllowOpaqueTexture.Value;
                 urp.m_OpaqueDownsampling = (Downsampling)Mathf.Clamp(HylandBoostConfig.OpaqueDownsampling.Value, 0, 3);
 
-                // Shadows & Lights
                 urp.m_MainLightShadowsSupported = HylandBoostConfig.EnableMainShadows.Value;
                 urp.m_MainLightShadowmapResolution = ToShadowResolution(HylandBoostConfig.MainShadowResolution.Value);
                 urp.shadowDistance = HylandBoostConfig.EnableMainShadows.Value
@@ -203,7 +199,6 @@ namespace HylandBoost.Modules
                 if (!ModCompat.IsPrimaryScreenCamera(cam)) continue;
 
                 cam.allowHDR = HylandBoostConfig.AllowHdr.Value;
-                // Avoid redundant MSAA depth resolves on NVIDIA/AMD D3D11 when post-AA is active
                 cam.allowMSAA = HylandBoostConfig.MsaaSamples.Value > 1;
                 cam.useOcclusionCulling = true;
 
@@ -219,6 +214,7 @@ namespace HylandBoost.Modules
                         0 => AntialiasingMode.None,
                         1 => AntialiasingMode.FastApproximateAntialiasing,
                         2 => AntialiasingMode.SubpixelMorphologicalAntiAliasing,
+                        3 => AntialiasingMode.TemporalAntiAliasing,
                         _ => AntialiasingMode.FastApproximateAntialiasing
                     };
                 }
@@ -268,7 +264,6 @@ namespace HylandBoost.Modules
                     if (UnitySafe.IsAlive(ppm.GodRays))
                         ppm.GodRays.active = HylandBoostConfig.EnableGodRays.Value;
 
-                    // Also toggle SSAO / GodRays renderer features on rendererData directly if present
                     if (UnitySafe.IsAlive(ppm.rendererData) && ppm.rendererData.rendererFeatures != null)
                     {
                         var features = ppm.rendererData.rendererFeatures;
@@ -351,7 +346,7 @@ namespace HylandBoost.Modules
                     Settings.Instance.ReloadGraphicsSettings();
                 }
 
-                ActiveRendererSummary = "Vanilla (HylandBoost Paused)";
+                ActiveRendererSummary = "Vanilla (Hyland Boost Paused)";
             }
             catch (Exception ex)
             {

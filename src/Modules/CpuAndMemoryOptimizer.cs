@@ -10,10 +10,7 @@ using UnityEngine.Scripting;
 
 namespace HylandBoost.Modules
 {
-    /// <summary>
-    /// Tunes CPU, Physics, Async Texture Upload, and Incremental Garbage Collection to eliminate
-    /// micro-stutters, and installs Harmony postfixes so Schedule I's settings hooks cooperate with HylandBoost.
-    /// </summary>
+    // Contributors: Add new Harmony postfixes in HylandBoostHarmonyPatches with [HarmonyPriority(Priority.Last)].
     public static class CpuAndMemoryOptimizer
     {
         public static bool HarmonyPatched { get; private set; }
@@ -56,20 +53,17 @@ namespace HylandBoost.Modules
 
             try
             {
-                // 1. Incremental GC time-slice tuning (eliminates 15-40ms GC pauses)
                 if (HylandBoostConfig.OptimizeIncrementalGc.Value && GarbageCollector.isIncremental)
                 {
                     float ms = Mathf.Clamp(HylandBoostConfig.IncrementalGcTimeSliceMs.Value, 0.5f, 4.0f);
                     GarbageCollector.incrementalTimeSliceNanoseconds = (ulong)(ms * 1_000_000.0);
                 }
 
-                // 2. Async asset/texture upload smoothing (VRAM-aware for 4GB-24GB NVIDIA/AMD/Intel GPUs)
                 QualitySettings.asyncUploadTimeSlice = Mathf.Clamp(HylandBoostConfig.AsyncUploadTimeSliceMs.Value, 1, 12);
                 int maxBuf = (ModCompat.GpuVramMb > 0 && ModCompat.GpuVramMb <= 4200) ? 8 : 64;
                 QualitySettings.asyncUploadBufferSize = Mathf.Clamp(HylandBoostConfig.AsyncUploadBufferMb.Value, 4, maxBuf);
                 QualitySettings.asyncUploadPersistentBuffer = true;
 
-                // 3. Physics overhead tuning
                 Physics.autoSyncTransforms = !HylandBoostConfig.DisableAutoSyncTransforms.Value;
 
                 float hz = HylandBoostConfig.PhysicsTickRateHz.Value;

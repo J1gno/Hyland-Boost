@@ -3,11 +3,6 @@ using UnityEngine;
 
 namespace HylandBoost.Profiling
 {
-    /// <summary>
-    /// Ultra-lightweight frame-time and FPS monitor.
-    /// Does NOT register Unity ProfilerRecorders (unsupported in Schedule I Release IL2CPP builds)
-    /// and performs zero work or GC queries when HUD, Menu, and Debug Log are all disabled.
-    /// </summary>
     public static class PerformanceMonitor
     {
         private const int HistorySize = 120;

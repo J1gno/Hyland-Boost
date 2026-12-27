@@ -6,12 +6,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace HylandBoost.Core
 {
-    /// <summary>
-    /// Mod compatibility & safety guardrails.
-    /// Ensures HylandBoost cooperates with installed mods (S1API, BlueSkyMod, ModManagerPlus,
-    /// RTSSOverlayFix, NoMoreTrash, RecipeStation, custom content/UI/camera mods) and
-    /// provides a lightweight opt-out API for third-party mod authors.
-    /// </summary>
+    // Contributors: Add GPU vendor quirks, mod-exclusion filters, or instancing-safe shaders here.
     public static class ModCompat
     {
         private static readonly HashSet<int> _excludedInstanceIds = new();
@@ -26,7 +21,6 @@ namespace HylandBoost.Core
         public static string DetectedCompetingOptimizer { get; private set; } = string.Empty;
         public static string DetectedModsSummary { get; private set; } = "None";
 
-        // Cross-vendor GPU detection (NVIDIA, AMD, Intel)
         public static bool IsNvidiaGpu { get; private set; }
         public static bool IsAmdGpu { get; private set; }
         public static bool IsIntelGpu { get; private set; }
@@ -69,19 +63,11 @@ namespace HylandBoost.Core
             }
         }
 
-        /// <summary>
-        /// True when HylandBoost optimizations are currently active and not paused by another mod.
-        /// </summary>
         public static bool IsModActive =>
             Config.HylandBoostConfig.ModEnabled != null &&
             Config.HylandBoostConfig.ModEnabled.Value &&
             _externalPauseHolders.Count == 0;
 
-        /// <summary>
-        /// Public interop hook: other mods can exclude a specific GameObject or Component
-        /// (e.g., custom world-space UI, custom camera, custom light, or custom renderer)
-        /// from HylandBoost culling and shadow/instancing changes.
-        /// </summary>
         public static void RegisterExcludedObject(UnityEngine.Object obj)
         {
             if (UnitySafe.IsAlive(obj))
@@ -94,9 +80,6 @@ namespace HylandBoost.Core
                 _excludedInstanceIds.Remove(obj.GetInstanceID());
         }
 
-        /// <summary>
-        /// Public interop hook: lets a cutscene, photo-mode, or graphics mod temporarily pause HylandBoost.
-        /// </summary>
         public static void SetPausedByOtherMod(string modId, bool paused)
         {
             if (string.IsNullOrWhiteSpace(modId)) return;
@@ -147,6 +130,7 @@ namespace HylandBoost.Core
                         found.Add("NoMoreTrash");
                     }
                     else if (!name.Equals("HylandBoost", StringComparison.OrdinalIgnoreCase) &&
+                             !name.Equals("Hyland Boost", StringComparison.OrdinalIgnoreCase) &&
                              (name.IndexOf("FPS Boost", StringComparison.OrdinalIgnoreCase) >= 0 ||
                               name.IndexOf("FPSBoost", StringComparison.OrdinalIgnoreCase) >= 0 ||
                               name.IndexOf("Lite Optimizer", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -182,16 +166,10 @@ namespace HylandBoost.Core
             return false;
         }
 
-        /// <summary>
-        /// Returns true ONLY for primary screen-rendering Base cameras.
-        /// Skips RenderTexture cameras (S1API mugshots, minimaps, mirrors, security cams),
-        /// URP Overlay cameras, and mod-created utility cameras.
-        /// </summary>
+        // Contributors: Add custom camera name exclusions here to protect minimap/photo/CCTV mods.
         public static bool IsPrimaryScreenCamera(Camera cam)
         {
             if (!UnitySafe.IsAlive(cam) || IsExcluded(cam)) return false;
-
-            // Never touch RenderTexture cameras (S1API mugshots, minimaps, reflections, CCTV)
             if (UnitySafe.IsAlive(cam.targetTexture)) return false;
 
             string name = cam.gameObject.name ?? string.Empty;
@@ -220,10 +198,7 @@ namespace HylandBoost.Core
             return true;
         }
 
-        /// <summary>
-        /// Protects screen-space UI, DontDestroyOnLoad mod UIs (ModManagerPlus, S1API),
-        /// and custom interactive station displays (e.g. RecipeStation, BlueSkyMod) from canvas culling.
-        /// </summary>
+        // Contributors: Add custom world-space UI hierarchy exclusions here.
         public static bool IsSafeToCullWorldCanvas(Canvas canvas)
         {
             if (!UnitySafe.IsAlive(canvas) || IsExcluded(canvas)) return false;
@@ -262,10 +237,7 @@ namespace HylandBoost.Core
             return true;
         }
 
-        /// <summary>
-        /// Allowlist of shaders guaranteed to support GPU Instancing in Unity 2022 URP.
-        /// Prevents breaking custom modded shaders or asset-bundle shaders that lack instancing variants.
-        /// </summary>
+        // Contributors: Add verified instancing-safe Schedule I shaders to the allowlist below.
         public static bool IsShaderSafeForGpuInstancing(Material mat, bool strictAllowlist)
         {
             if (!UnitySafe.IsAlive(mat)) return false;
@@ -275,7 +247,6 @@ namespace HylandBoost.Core
             string name = shader.name ?? string.Empty;
             if (name.Length == 0) return false;
 
-            // Always block UI, internal, skybox, volumetric, text, and particle/decal shaders
             if (name.StartsWith("Hidden/", StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("UI/", StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("Skybox/", StringComparison.OrdinalIgnoreCase) ||
@@ -289,7 +260,6 @@ namespace HylandBoost.Core
             if (!strictAllowlist)
                 return true;
 
-            // Strict URP/Standard + verified Schedule I shaders: 100% instancing-safe
             return name.Equals("Universal Render Pipeline/Lit", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Universal Render Pipeline/Simple Lit", StringComparison.OrdinalIgnoreCase) ||
                    name.Equals("Universal Render Pipeline/Unlit", StringComparison.OrdinalIgnoreCase) ||

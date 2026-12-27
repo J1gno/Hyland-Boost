@@ -8,11 +8,7 @@ using UnityEngine.Rendering;
 
 namespace HylandBoost.Modules
 {
-    /// <summary>
-    /// Boosts GPU draw-call batching by enabling GPU Instancing on eligible shared materials
-    /// and stripping shadow casting from tiny clutter/props below a configurable radius.
-    /// Runs incrementally in small per-frame slices to guarantee zero frame hitches.
-    /// </summary>
+    // Contributors: Tune RenderersPerFrameBudget or add static mesh batching passes here.
     public static class BatchingAndInstancingOptimizer
     {
         public static int InstancedMaterialsBoosted { get; private set; }
@@ -107,7 +103,6 @@ namespace HylandBoost.Modules
                 return;
             }
 
-            // One-time scene pass finished -> zero steady-state per-frame cost (no periodic 150ms rescan hitches!)
             if (_cursor >= _pendingRenderers.Length)
             {
                 if (_pendingRenderers.Length > 0)
@@ -126,7 +121,6 @@ namespace HylandBoost.Modules
                 var mr = _pendingRenderers[i];
                 if (!UnitySafe.IsAlive(mr) || ModCompat.IsExcluded(mr)) continue;
 
-                // 1. GPU Instancing boost on shared materials (mod-safe allowlist by default)
                 if (doInstancing)
                 {
                     var mats = mr.sharedMaterials;
@@ -151,7 +145,6 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                // 2. Strip shadow casting on tiny clutter/props
                 int mrId = mr.GetInstanceID();
                 if (doSmallShadows)
                 {
@@ -172,7 +165,6 @@ namespace HylandBoost.Modules
                     else if (currentMode == ShadowCastingMode.Off &&
                              EngineStateBackup.OriginalShadowCastingModes.TryGetValue(mrId, out var origMode))
                     {
-                        // Restore if user lowered the radius cutoff
                         if (mr.bounds.extents.magnitude > cutoffRadius)
                             mr.shadowCastingMode = origMode;
                         else

@@ -13,16 +13,15 @@ namespace HylandBoost.Config
         Potato = 5
     }
 
+    // Contributors: Add new MelonPreferences entries here and assign preset defaults in ApplyPreset().
     public static class HylandBoostConfig
     {
-        // Categories (exposed cleanly in UserData/MelonPreferences.cfg and ModManagerPlus)
         private static MelonPreferences_Category _general;
         private static MelonPreferences_Category _renderer;
         private static MelonPreferences_Category _shadows;
         private static MelonPreferences_Category _culling;
         private static MelonPreferences_Category _cpu;
 
-        // General
         public static MelonPreferences_Entry<bool> ModEnabled;
         public static MelonPreferences_Entry<string> ActivePreset;
         public static MelonPreferences_Entry<bool> ShowPerformanceHud;
@@ -31,31 +30,29 @@ namespace HylandBoost.Config
         public static MelonPreferences_Entry<string> MenuHotkey;
         public static MelonPreferences_Entry<string> HudHotkey;
         public static MelonPreferences_Entry<string> CyclePresetHotkey;
-        public static MelonPreferences_Entry<int> TargetFps; // -1 = Game/RTSS Default, 0 = Unlimited
-        public static MelonPreferences_Entry<int> VSyncMode; // -1 = Game/RTSS Default, 0 = Off, 1 = On
+        public static MelonPreferences_Entry<int> TargetFps;
+        public static MelonPreferences_Entry<int> VSyncMode;
 
-        // URP Renderer & Quality
         public static MelonPreferences_Entry<bool> ForceSrpBatcher;
         public static MelonPreferences_Entry<bool> EnableDynamicBatching;
         public static MelonPreferences_Entry<bool> FastSrgbAndDiscardStore;
-        public static MelonPreferences_Entry<float> RenderScale; // 0.50 .. 1.00
+        public static MelonPreferences_Entry<float> RenderScale;
         public static MelonPreferences_Entry<bool> UseFsrUpscaling;
-        public static MelonPreferences_Entry<float> FsrSharpness; // 0.0 .. 1.0
-        public static MelonPreferences_Entry<int> MsaaSamples; // 1, 2, 4
-        public static MelonPreferences_Entry<int> CameraAaMode; // -1 = Game Default, 0 = None, 1 = FXAA, 2 = SMAA
+        public static MelonPreferences_Entry<float> FsrSharpness;
+        public static MelonPreferences_Entry<int> MsaaSamples;
+        public static MelonPreferences_Entry<int> CameraAaMode;
         public static MelonPreferences_Entry<bool> AllowHdr;
         public static MelonPreferences_Entry<bool> AllowDepthTexture;
         public static MelonPreferences_Entry<bool> AllowOpaqueTexture;
-        public static MelonPreferences_Entry<int> OpaqueDownsampling; // 0=None, 1=2xBilinear, 2=4xBox, 3=4xBilinear
-        public static MelonPreferences_Entry<float> LodBias; // 0.3 .. 2.0
-        public static MelonPreferences_Entry<int> MaximumLodLevel; // 0 .. 2
-        public static MelonPreferences_Entry<int> TextureMipmapLimit; // 0=Full, 1=Half, 2=Quarter
+        public static MelonPreferences_Entry<int> OpaqueDownsampling;
+        public static MelonPreferences_Entry<float> LodBias;
+        public static MelonPreferences_Entry<int> MaximumLodLevel;
+        public static MelonPreferences_Entry<int> TextureMipmapLimit;
         public static MelonPreferences_Entry<bool> EnableMipmapStreaming;
-        public static MelonPreferences_Entry<int> SkinWeightsQuality; // 1, 2, 4
-        public static MelonPreferences_Entry<int> AnisotropicMode; // 0=Disable, 1=Enable, 2=ForceEnable
+        public static MelonPreferences_Entry<int> SkinWeightsQuality;
+        public static MelonPreferences_Entry<int> AnisotropicMode;
         public static MelonPreferences_Entry<bool> RealtimeReflectionProbes;
 
-        // Post-Processing & Renderer Features
         public static MelonPreferences_Entry<bool> RespectGameplayAndModPostFx;
         public static MelonPreferences_Entry<bool> EnableSsao;
         public static MelonPreferences_Entry<bool> EnableGodRays;
@@ -65,66 +62,63 @@ namespace HylandBoost.Config
         public static MelonPreferences_Entry<bool> EnableChromaticAberration;
         public static MelonPreferences_Entry<bool> EnableVignette;
 
-        // Shadows & Lights
         public static MelonPreferences_Entry<bool> EnableMainShadows;
-        public static MelonPreferences_Entry<int> MainShadowResolution; // 256, 512, 1024, 2048, 4096
-        public static MelonPreferences_Entry<float> ShadowDistance; // 15 .. 150
-        public static MelonPreferences_Entry<int> ShadowCascades; // 1 .. 4
-        public static MelonPreferences_Entry<int> SoftShadowQualityLevel; // 0=Off, 1=Low, 2=Medium, 3=High
+        public static MelonPreferences_Entry<int> MainShadowResolution;
+        public static MelonPreferences_Entry<float> ShadowDistance;
+        public static MelonPreferences_Entry<int> ShadowCascades;
+        public static MelonPreferences_Entry<int> SoftShadowQualityLevel;
         public static MelonPreferences_Entry<bool> EnableAdditionalLightShadows;
-        public static MelonPreferences_Entry<int> AdditionalShadowResolution; // 256, 512, 1024, 2048
-        public static MelonPreferences_Entry<int> MaxAdditionalLightsPerObject; // 0 .. 8
-        public static MelonPreferences_Entry<float> OptimizedLightDistanceScale; // 0.25 .. 1.0
-        public static MelonPreferences_Entry<float> ShadowLodDistanceScale; // 0.25 .. 1.0
+        public static MelonPreferences_Entry<int> AdditionalShadowResolution;
+        public static MelonPreferences_Entry<int> MaxAdditionalLightsPerObject;
+        public static MelonPreferences_Entry<float> OptimizedLightDistanceScale;
+        public static MelonPreferences_Entry<float> ShadowLodDistanceScale;
         public static MelonPreferences_Entry<bool> StripSmallPropShadows;
-        public static MelonPreferences_Entry<float> SmallPropShadowRadius; // 0.1 .. 1.5m
+        public static MelonPreferences_Entry<float> SmallPropShadowRadius;
 
-        // Batching, Instancing & Culling
         public static MelonPreferences_Entry<bool> EnableGpuInstancingBoost;
         public static MelonPreferences_Entry<bool> StrictSafeShaderInstancing;
         public static MelonPreferences_Entry<bool> EnableSphericalLayerCulling;
-        public static MelonPreferences_Entry<float> FarClipDistance; // 150 .. 1000 (0 = vanilla)
-        public static MelonPreferences_Entry<float> LayerCullScale; // 0.35 .. 1.0
+        public static MelonPreferences_Entry<float> FarClipDistance;
+        public static MelonPreferences_Entry<float> LayerCullScale;
         public static MelonPreferences_Entry<bool> OptimizeShadowCasterCuller;
         public static MelonPreferences_Entry<bool> DisableVolumetricBeams;
-        public static MelonPreferences_Entry<float> VolumetricBeamCullDistance; // 10 .. 120m
+        public static MelonPreferences_Entry<float> VolumetricBeamCullDistance;
         public static MelonPreferences_Entry<bool> DisableVolumetricDust;
-        public static MelonPreferences_Entry<float> AvatarCullDistanceScale; // 0.35 .. 1.0
+        public static MelonPreferences_Entry<float> AvatarCullDistanceScale;
         public static MelonPreferences_Entry<bool> CullOffscreenAnimators;
-        public static MelonPreferences_Entry<float> ParticleCullDistance; // 15 .. 150m
-        public static MelonPreferences_Entry<float> WorldCanvasCullDistance; // 10 .. 80m
+        public static MelonPreferences_Entry<float> ParticleCullDistance;
+        public static MelonPreferences_Entry<float> WorldCanvasCullDistance;
 
-        // CPU, Physics & GC
         public static MelonPreferences_Entry<bool> OptimizeIncrementalGc;
-        public static MelonPreferences_Entry<float> IncrementalGcTimeSliceMs; // 0.5 .. 4.0 ms
-        public static MelonPreferences_Entry<int> AsyncUploadTimeSliceMs; // 2 .. 8 ms
-        public static MelonPreferences_Entry<int> AsyncUploadBufferMb; // 4 .. 32 MB
+        public static MelonPreferences_Entry<float> IncrementalGcTimeSliceMs;
+        public static MelonPreferences_Entry<int> AsyncUploadTimeSliceMs;
+        public static MelonPreferences_Entry<int> AsyncUploadBufferMb;
         public static MelonPreferences_Entry<bool> DisableAutoSyncTransforms;
-        public static MelonPreferences_Entry<float> PhysicsTickRateHz; // 30 .. 50 (0 = default)
+        public static MelonPreferences_Entry<float> PhysicsTickRateHz;
 
         public static void Initialize()
         {
-            _general = MelonPreferences.CreateCategory("HylandBoost_General", "HylandBoost - General");
-            ModEnabled = _general.CreateEntry("ModEnabled", true, "Enable HylandBoost Optimizations");
+            _general = MelonPreferences.CreateCategory("HylandBoost_General", "Hyland Boost - General");
+            ModEnabled = _general.CreateEntry("ModEnabled", true, "Enable Hyland Boost Optimizations");
             ActivePreset = _general.CreateEntry("ActivePreset", nameof(HylandPreset.Balanced), "Active Preset");
             ShowPerformanceHud = _general.CreateEntry("ShowPerformanceHud", true, "Show Live Performance HUD");
             ShowDetailedHud = _general.CreateEntry("ShowDetailedHud", false, "Show Detailed Telemetry in HUD");
             EnableDebugLog = _general.CreateEntry("EnableDebugLog", false, "Write Optional Debug Profile to UserData/HylandBoost/debug.log (Off by Default)");
-            MenuHotkey = _general.CreateEntry("MenuHotkey", "F9", "HylandBoost Menu Hotkey (e.g. F9, F7, None)");
+            MenuHotkey = _general.CreateEntry("MenuHotkey", "F9", "Hyland Boost Menu Hotkey (e.g. F9, F7, None)");
             HudHotkey = _general.CreateEntry("HudHotkey", "F8", "Performance HUD Hotkey (e.g. F8, F6, None)");
             CyclePresetHotkey = _general.CreateEntry("CyclePresetHotkey", "F10", "Cycle Preset Hotkey (e.g. F10, None)");
             TargetFps = _general.CreateEntry("TargetFps", -1, "Target FPS Limit (-1 = Game/RTSS Default, 0 = Unlimited)");
             VSyncMode = _general.CreateEntry("VSyncMode", -1, "VSync (-1 = Game/RTSS Default, 0 = Off, 1 = On)");
 
-            _renderer = MelonPreferences.CreateCategory("HylandBoost_Renderer", "HylandBoost - Renderer & Quality");
+            _renderer = MelonPreferences.CreateCategory("HylandBoost_Renderer", "Hyland Boost - Renderer & Quality");
             ForceSrpBatcher = _renderer.CreateEntry("ForceSrpBatcher", true, "Force URP SRP Batcher");
             EnableDynamicBatching = _renderer.CreateEntry("EnableDynamicBatching", true, "Enable URP Dynamic Batching");
-            FastSrgbAndDiscardStore = _renderer.CreateEntry("FastSrgbAndDiscardStore", true, "Fast sRGB & Discard Render Store Actions");
+            FastSrgbAndDiscardStore = _renderer.CreateEntry("FastSrgbAndDiscardStore", true, "Fast sRGB & Render Store Optimization");
             RenderScale = _renderer.CreateEntry("RenderScale", 1.0f, "Render Resolution Scale (0.5 - 1.0)");
-            UseFsrUpscaling = _renderer.CreateEntry("UseFsrUpscaling", true, "Use AMD FSR 1.0 when RenderScale < 1.0");
+            UseFsrUpscaling = _renderer.CreateEntry("UseFsrUpscaling", true, "Use FSR 1.0 Upscaling when RenderScale < 1.0");
             FsrSharpness = _renderer.CreateEntry("FsrSharpness", 0.75f, "FSR 1.0 Sharpness (0.0 - 1.0)");
             MsaaSamples = _renderer.CreateEntry("MsaaSamples", 1, "URP MSAA Samples (1 = Off, 2 = 2x, 4 = 4x)");
-            CameraAaMode = _renderer.CreateEntry("CameraAaMode", 1, "Camera Anti-Aliasing (-1=Default, 0=Off, 1=FXAA, 2=SMAA)");
+            CameraAaMode = _renderer.CreateEntry("CameraAaMode", 1, "Camera Anti-Aliasing (-1=Default, 0=Off, 1=FXAA, 2=SMAA, 3=TAA)");
             AllowHdr = _renderer.CreateEntry("AllowHdr", true, "URP HDR Rendering");
             AllowDepthTexture = _renderer.CreateEntry("AllowDepthTexture", true, "URP Camera Depth Texture");
             AllowOpaqueTexture = _renderer.CreateEntry("AllowOpaqueTexture", true, "URP Camera Opaque Texture");
@@ -146,7 +140,7 @@ namespace HylandBoost.Config
             EnableChromaticAberration = _renderer.CreateEntry("EnableChromaticAberration", true, "Enable Chromatic Aberration");
             EnableVignette = _renderer.CreateEntry("EnableVignette", true, "Enable Vignette");
 
-            _shadows = MelonPreferences.CreateCategory("HylandBoost_Shadows", "HylandBoost - Shadows & Lighting");
+            _shadows = MelonPreferences.CreateCategory("HylandBoost_Shadows", "Hyland Boost - Shadows & Lighting");
             EnableMainShadows = _shadows.CreateEntry("EnableMainShadows", true, "Enable Main Directional Shadows");
             MainShadowResolution = _shadows.CreateEntry("MainShadowResolution", 1024, "Main Shadow Map Resolution (256-4096)");
             ShadowDistance = _shadows.CreateEntry("ShadowDistance", 65f, "Shadow Draw Distance (m)");
@@ -160,7 +154,7 @@ namespace HylandBoost.Config
             StripSmallPropShadows = _shadows.CreateEntry("StripSmallPropShadows", true, "Disable Shadow Casting on Tiny Clutter");
             SmallPropShadowRadius = _shadows.CreateEntry("SmallPropShadowRadius", 0.35f, "Small Prop Shadow Cutoff Radius (m)");
 
-            _culling = MelonPreferences.CreateCategory("HylandBoost_Culling", "HylandBoost - Batching & Culling");
+            _culling = MelonPreferences.CreateCategory("HylandBoost_Culling", "Hyland Boost - Batching & Culling");
             EnableGpuInstancingBoost = _culling.CreateEntry("EnableGpuInstancingBoost", true, "Force GPU Instancing on Eligible Materials");
             StrictSafeShaderInstancing = _culling.CreateEntry("StrictSafeShaderInstancing", true, "Mod-Safe Shader Allowlist for GPU Instancing");
             EnableSphericalLayerCulling = _culling.CreateEntry("EnableSphericalLayerCulling", true, "Use Spherical Camera Layer Culling");
@@ -175,7 +169,7 @@ namespace HylandBoost.Config
             ParticleCullDistance = _culling.CreateEntry("ParticleCullDistance", 55f, "Particle System Cull Distance (m)");
             WorldCanvasCullDistance = _culling.CreateEntry("WorldCanvasCullDistance", 35f, "World-Space UI Canvas Cull Distance (m)");
 
-            _cpu = MelonPreferences.CreateCategory("HylandBoost_CPU", "HylandBoost - CPU, Physics & Memory");
+            _cpu = MelonPreferences.CreateCategory("HylandBoost_CPU", "Hyland Boost - CPU, Physics & Memory");
             OptimizeIncrementalGc = _cpu.CreateEntry("OptimizeIncrementalGc", true, "Tune Incremental GC to Cut Frame Spikes");
             IncrementalGcTimeSliceMs = _cpu.CreateEntry("IncrementalGcTimeSliceMs", 1.5f, "Incremental GC Slice (ms)");
             AsyncUploadTimeSliceMs = _cpu.CreateEntry("AsyncUploadTimeSliceMs", 4, "Async Texture Upload Slice (ms)");
@@ -385,9 +379,6 @@ namespace HylandBoost.Config
                     break;
 
                 case HylandPreset.Potato:
-                    // Clean low-end preset: keeps sharp textures, HDR, depth/opaque buffers,
-                    // 2-bone skinning, FXAA, and lightweight sun shadows so the game still looks good
-                    // while maximizing FPS via FSR, instancing, aggressive culling, and stripping heavy effects.
                     ModEnabled.Value = true;
                     ForceSrpBatcher.Value = true;
                     EnableDynamicBatching.Value = true;

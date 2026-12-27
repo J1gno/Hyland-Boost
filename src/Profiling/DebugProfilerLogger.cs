@@ -24,10 +24,7 @@ using UnityGraphicsSettings = UnityEngine.Rendering.GraphicsSettings;
 
 namespace HylandBoost.Profiling
 {
-    /// <summary>
-    /// Strictly opt-in troubleshooting logger (UserData/HylandBoost/debug.log).
-    /// Performs zero directory creation, zero file I/O, and zero scene scans unless explicitly enabled.
-    /// </summary>
+    // Contributors: Add new scene/hardware diagnostics to DumpFullProfile() (only runs when troubleshooting is enabled).
     public static class DebugProfilerLogger
     {
         public static string LogFilePath { get; private set; } = string.Empty;
@@ -115,7 +112,6 @@ namespace HylandBoost.Profiling
             EnsureOpen();
             WriteLine($"--- SCENE LOADED: '{sceneName}' ---");
 
-            // Schedule a deep scene breakdown once managers & HylandBoost finish applying
             _pendingSceneName = sceneName;
             _pendingSceneDump = true;
             _pendingSceneDumpTime = Time.realtimeSinceStartup + 6.0f;
@@ -152,7 +148,7 @@ namespace HylandBoost.Profiling
         {
             var sb = new StringBuilder();
             sb.AppendLine("======================================================================");
-            sb.AppendLine($" HYLANDBOOST FOR SCHEDULE I - DEBUG PERFORMANCE PROFILE ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
+            sb.AppendLine($" HYLAND BOOST v1.0.0 - DEBUG PERFORMANCE PROFILE ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
             sb.AppendLine("======================================================================");
             sb.AppendLine($"OS:          {SystemInfo.operatingSystem}");
             sb.AppendLine($"CPU:         {SystemInfo.processorType} ({SystemInfo.processorCount} logical cores @ {SystemInfo.processorFrequency} MHz)");
@@ -182,10 +178,6 @@ namespace HylandBoost.Profiling
             PerformanceMonitor.ResetWindowSpike();
         }
 
-        /// <summary>
-        /// Captures a comprehensive deep snapshot of the current scene, URP pipeline, renderer features,
-        /// top shaders, lights, shadows, volumetric beams, NPCs/avatars, physics, and culling impact.
-        /// </summary>
         public static void DumpFullProfile(string trigger)
         {
             if (!HylandBoostConfig.EnableDebugLog.Value) return;
@@ -203,7 +195,6 @@ namespace HylandBoost.Profiling
                 sb.AppendLine($"FPS: {PerformanceMonitor.AverageFps:0.0} | 1% Low: {PerformanceMonitor.OnePercentLowFps:0.0} | Frame: {PerformanceMonitor.FrameTimeMs:0.00}ms | WindowMaxSpike: {PerformanceMonitor.WindowMaxFrameMs:0.0}ms | ModTick: {PerformanceMonitor.ModTickMs:0.000}ms");
                 sb.AppendLine($"Memory & GC: ManagedHeap={PerformanceMonitor.ManagedHeapMb:0.0}MB | GC(0/1/2)={PerformanceMonitor.GcGen0Count}/{PerformanceMonitor.GcGen1Count}/{PerformanceMonitor.GcGen2Count}");
 
-                // 1. Active URP Asset & QualitySettings
                 sb.AppendLine("--- URP & QUALITY ---");
                 var rpa = UnityGraphicsSettings.currentRenderPipeline;
                 var urp = UnitySafe.IsAlive(rpa) ? rpa.TryCast<UniversalRenderPipelineAsset>() : null;
@@ -215,7 +206,6 @@ namespace HylandBoost.Profiling
                 }
                 sb.AppendLine($"Quality: Level={QualitySettings.GetQualityLevel()} | LODBias={QualitySettings.lodBias:0.00} | MaxLOD={QualitySettings.maximumLODLevel} | MipLimit={QualitySettings.globalTextureMipmapLimit} | MipStream={QualitySettings.streamingMipmapsActive} | SkinWeights={QualitySettings.skinWeights} | Aniso={QualitySettings.anisotropicFiltering} | VSync={QualitySettings.vSyncCount} | TargetFPS={Application.targetFrameRate} | FixedDt={Time.fixedDeltaTime:0.0000}s | AutoSyncTransforms={Physics.autoSyncTransforms}");
 
-                // 2. Post-Processing & Renderer Features
                 sb.AppendLine("--- POST-PROCESSING & RENDERER FEATURES ---");
                 if (PostProcessingManager.InstanceExists && UnitySafe.IsAlive(PostProcessingManager.Instance))
                 {
@@ -234,7 +224,6 @@ namespace HylandBoost.Profiling
                     }
                 }
 
-                // 3. Cameras
                 sb.AppendLine("--- CAMERAS ---");
                 var cams = Camera.allCameras;
                 if (cams != null)
@@ -251,7 +240,6 @@ namespace HylandBoost.Profiling
                     }
                 }
 
-                // 4. MeshRenderers, Shadow Casters & Top Shaders
                 sb.AppendLine("--- RENDERERS & TOP SHADERS ---");
                 var mrs = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 int mrTotal = mrs?.Length ?? 0;
@@ -289,7 +277,6 @@ namespace HylandBoost.Profiling
                 foreach (var kv in shaderCounts.OrderByDescending(k => k.Value.count).Take(12))
                     sb.AppendLine($"  {kv.Value.count,5} [{kv.Value.instanced,5} inst]  {kv.Key}");
 
-                // 5. Lights, Shadows & Volumetrics
                 sb.AppendLine("--- LIGHTS, SHADOWS & VOLUMETRICS ---");
                 var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 int lTotal = lights?.Length ?? 0, lEnabled = 0, lShadow = 0, lPoint = 0, lSpot = 0, lDir = 0;
@@ -319,7 +306,6 @@ namespace HylandBoost.Profiling
                 sb.AppendLine($"ShadowCasterCuller: {SmartCullingOptimizer.StaticShadowCastersCulled}/{SmartCullingOptimizer.StaticShadowCastersTotal} static casters culled");
                 sb.AppendLine($"Volumetrics: VLB_SD={vlbSd?.Length ?? 0}, VLB_HD={vlbHd?.Length ?? 0} (Culled={SmartCullingOptimizer.VolumetricBeamsCulled}) | VLB_Dust={vlbDust?.Length ?? 0} (Culled={SmartCullingOptimizer.VolumetricDustCulled})");
 
-                // 6. Entities, Animation, Particles, UI & Physics
                 sb.AppendLine("--- ENTITIES, ANIMATION, PARTICLES, UI & PHYSICS ---");
                 var anims = UnityEngine.Object.FindObjectsByType<Animator>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 int aTotal = anims?.Length ?? 0, aAlways = 0, aCull = 0;
@@ -379,7 +365,7 @@ namespace HylandBoost.Profiling
                 sb.AppendLine($"NPCs: Visible={npcVisible}/{npcTotal} | Avatars: Culled={avCulled}/{avTotal} | TrashItems={trashCount}");
                 sb.AppendLine($"Animators: Total={aTotal} (AlwaysAnimate={aAlways}, CulledMode={aCull}) | Rigidbodies: Awake={rbAwake}/{rbTotal}");
                 sb.AppendLine($"Particles: Playing={psPlaying}/{psTotal} (ModCulled={SmartCullingOptimizer.ParticlesCulled}) | Canvases: World={cWorld}, Screen={cScreen} (ModCulled={SmartCullingOptimizer.WorldCanvasesCulled})");
-                sb.AppendLine($"HylandBoost Impact: InstancedMats=+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted} | SmallShadowsStripped={BatchingAndInstancingOptimizer.SmallPropShadowsStripped}");
+                sb.AppendLine($"Hyland Boost Impact: InstancedMats=+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted} | SmallShadowsStripped={BatchingAndInstancingOptimizer.SmallPropShadowsStripped}");
                 sb.AppendLine("======================================================================");
 
                 WriteRaw(sb.ToString());
