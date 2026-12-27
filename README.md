@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/mod-header.jpg" alt="Hyland Boost — FPS & Smoothness Mod for Schedule I" width="100%" />
+</p>
+
 # Hyland Boost
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
