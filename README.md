@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/mod-header.jpg" alt="Hyland Boost — FPS & Smoothness Mod for Schedule I" width="100%" />
+  <img src="assets/mod-header.png" alt="Hyland Boost — FPS & Smoothness Mod for Schedule I" width="100%" />
 </p>
 
 # Hyland Boost
