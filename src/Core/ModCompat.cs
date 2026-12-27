@@ -18,10 +18,12 @@ namespace HylandBoost.Core
         private static readonly HashSet<string> _externalPauseHolders = new(StringComparer.OrdinalIgnoreCase);
 
         public static bool DetectedModManagerPlus { get; private set; }
+        public static bool DetectedPhoneModManager { get; private set; }
         public static bool DetectedRtssOverlayFix { get; private set; }
         public static bool DetectedBlueSkyMod { get; private set; }
         public static bool DetectedS1Api { get; private set; }
         public static bool DetectedNoMoreTrash { get; private set; }
+        public static string DetectedCompetingOptimizer { get; private set; } = string.Empty;
         public static string DetectedModsSummary { get; private set; } = "None";
 
         // Cross-vendor GPU detection (NVIDIA, AMD, Intel)
@@ -133,10 +135,24 @@ namespace HylandBoost.Core
                         DetectedS1Api = true;
                         found.Add("S1API");
                     }
+                    else if (name.IndexOf("Mod Manager", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             name.IndexOf("ModManagerPhone", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        DetectedPhoneModManager = true;
+                        found.Add("ModManagerPhoneApp");
+                    }
                     else if (name.IndexOf("NoMoreTrash", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         DetectedNoMoreTrash = true;
                         found.Add("NoMoreTrash");
+                    }
+                    else if (!name.Equals("HylandBoost", StringComparison.OrdinalIgnoreCase) &&
+                             (name.IndexOf("FPS Boost", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("FPSBoost", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("Lite Optimizer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              name.IndexOf("LiteOptimizer", StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        DetectedCompetingOptimizer = name;
                     }
                 }
             }
@@ -144,6 +160,10 @@ namespace HylandBoost.Core
 
             DetectedModsSummary = found.Count > 0 ? string.Join(", ", found) : "Standalone";
             MelonLogger.Msg($"Compat: Coexistence active with {DetectedModsSummary}. Zero save-file footprint (safe to remove mid-save).");
+            if (!string.IsNullOrEmpty(DetectedCompetingOptimizer))
+            {
+                MelonLogger.Warning($"Compat: Detected another URP/FPS optimizer mod ('{DetectedCompetingOptimizer}'). Use only one graphics/URP optimizer at a time to avoid conflicting settings.");
+            }
         }
 
         public static bool IsExcluded(Component comp)
@@ -178,8 +198,18 @@ namespace HylandBoost.Core
             if (name.IndexOf("Overlay", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("Mugshot", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("Minimap", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Map", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("Preview", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Portrait", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Icon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Thumbnail", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("Photo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Freecam", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Cutscene", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Security", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("CCTV", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Mirror", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Reflection", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("UI", StringComparison.OrdinalIgnoreCase) >= 0)
                 return false;
 
@@ -214,6 +244,14 @@ namespace HylandBoost.Core
                     n.IndexOf("Station", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     n.IndexOf("Phone", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     n.IndexOf("HUD", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Billboard", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Shop", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Screen", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("TV", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Computer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Terminal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Dialog", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     n.IndexOf("HylandBoostIgnore", StringComparison.OrdinalIgnoreCase) >= 0)
                     return false;
 

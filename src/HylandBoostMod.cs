@@ -9,6 +9,7 @@ using HylandBoost.Profiling;
 using HylandBoost.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 [assembly: MelonInfo(typeof(HylandBoostMod), "HylandBoost", "1.0.0", "J1gno", "https://github.com/J1gno/Hyland-Boost")]
@@ -19,14 +20,34 @@ namespace HylandBoost
     public sealed class HylandBoostMod : MelonMod
     {
         private static bool _initialized;
+        private static bool _headlessDisabled;
         private static readonly Stopwatch _tickStopwatch = new();
         private float _nextSceneApplyTime;
         private bool _pendingSceneApply;
         private float _nextPostProcessSyncTime;
 
+        // Cached parsed hotkeys (zero per-frame Enum.TryParse string allocations)
+        private static string _cachedMenuKeyStr;
+        private static Key _cachedMenuKey;
+        private static KeyCode _cachedMenuKeyCode;
+        private static string _cachedHudKeyStr;
+        private static Key _cachedHudKey;
+        private static KeyCode _cachedHudKeyCode;
+        private static string _cachedPresetKeyStr;
+        private static Key _cachedPresetKey;
+        private static KeyCode _cachedPresetKeyCode;
+
         public override void OnInitializeMelon()
         {
+            if (Application.isBatchMode || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            {
+                _headlessDisabled = true;
+                LoggerInstance.Msg("Headless / Dedicated Server detected — HylandBoost staying inactive.");
+                return;
+            }
+
             HylandBoostConfig.Initialize();
+            RefreshHotkeyCache();
             ModCompat.DetectHardware();
             CpuAndMemoryOptimizer.InstallPatches(HarmonyInstance);
             ModCompat.DetectInstalledMods();
@@ -37,15 +58,16 @@ namespace HylandBoost
             LoggerInstance.Msg("==================================================");
             LoggerInstance.Msg($" HylandBoost v1.0.0 for Schedule I ({ModCompat.GpuVendorName} / IL2CPP / URP)");
             LoggerInstance.Msg($" Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Settings | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Cycle Preset");
-            LoggerInstance.Msg(" Safe to remove mid-save (zero save-file data written)");
+            LoggerInstance.Msg(" Client-side only & zero save-file data (safe to remove mid-save)");
             LoggerInstance.Msg("==================================================");
         }
 
         public override void OnPreferencesSaved()
         {
-            // Sync live when user edits HylandBoost settings in ModManagerPlus or external config tools.
+            // Sync live when user edits HylandBoost settings in ModManagerPlus, Mod Manager - Phone App, or config file.
             // Skip early startup saves before the game reaches Menu/Main.
-            if (!_initialized || HylandBoostConfig.IsSavingInternally) return;
+            if (_headlessDisabled || !_initialized || HylandBoostConfig.IsSavingInternally) return;
+            RefreshHotkeyCache();
             string scene = SceneManager.GetActiveScene().name ?? string.Empty;
             if (scene.Length == 0 || scene.Equals("Bootstrap", StringComparison.OrdinalIgnoreCase)) return;
             ApplyAllOptimizations();
@@ -53,6 +75,7 @@ namespace HylandBoost
 
         public override void OnDeinitializeMelon()
         {
+            if (_headlessDisabled) return;
             try
             {
                 HylandBoostUI.SetMenuOpen(false);
@@ -69,6 +92,7 @@ namespace HylandBoost
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
+            if (_headlessDisabled) return;
             EngineStateBackup.ClearSceneCaches();
             BatchingAndInstancingOptimizer.OnSceneLoaded();
             SmartCullingOptimizer.OnSceneLoaded();
@@ -77,11 +101,13 @@ namespace HylandBoost
             // Wait briefly for Schedule I managers (Settings, PlayerCamera, PostProcessingManager) to finish Awake/Start
             _pendingSceneApply = true;
             _nextSceneApplyTime = Time.realtimeSinceStartup + 1.5f;
-            _nextPostProcessSyncTime = Time.realtimeSinceStartup + 3.0f;
+            _nextPostProcessSyncTime = Time.realtimeSinceStartup + 4.0f;
         }
 
         public override void OnUpdate()
         {
+            if (_headlessDisabled) return;
+
             bool needMetrics = HylandBoostConfig.ShowPerformanceHud.Value ||
                                HylandBoostUI.IsMenuOpen ||
                                HylandBoostConfig.EnableDebugLog.Value;
@@ -110,7 +136,7 @@ namespace HylandBoost
                 // Lightweight periodic sync so dynamic game events don't re-enable disabled post-processing
                 if (now >= _nextPostProcessSyncTime)
                 {
-                    _nextPostProcessSyncTime = now + 2.5f;
+                    _nextPostProcessSyncTime = now + 4.0f;
                     UrpRendererOptimizer.ApplyPostProcessingAndFeatures();
                 }
             }
@@ -125,19 +151,23 @@ namespace HylandBoost
 
         public override void OnGUI()
         {
+            if (_headlessDisabled) return;
             HylandBoostUI.OnGUI();
         }
 
         public override void OnApplicationQuit()
         {
+            if (_headlessDisabled) return;
             DebugProfilerLogger.Shutdown();
             HylandBoostConfig.Save();
         }
 
         public static void ApplyAllOptimizations()
         {
+            if (_headlessDisabled) return;
             try
             {
+                RefreshHotkeyCache();
                 DebugProfilerLogger.SyncEnabledState();
 
                 if (!ModCompat.IsModActive)
@@ -167,23 +197,40 @@ namespace HylandBoost
             }
         }
 
+        public static void RefreshHotkeyCache()
+        {
+            ParseHotkey(HylandBoostConfig.MenuHotkey.Value, ref _cachedMenuKeyStr, ref _cachedMenuKey, ref _cachedMenuKeyCode);
+            ParseHotkey(HylandBoostConfig.HudHotkey.Value, ref _cachedHudKeyStr, ref _cachedHudKey, ref _cachedHudKeyCode);
+            ParseHotkey(HylandBoostConfig.CyclePresetHotkey.Value, ref _cachedPresetKeyStr, ref _cachedPresetKey, ref _cachedPresetKeyCode);
+        }
+
+        private static void ParseHotkey(string value, ref string cachedStr, ref Key cachedKey, ref KeyCode cachedKeyCode)
+        {
+            string normalized = value ?? string.Empty;
+            if (string.Equals(cachedStr, normalized, StringComparison.Ordinal)) return;
+            cachedStr = normalized;
+            cachedKey = Key.None;
+            cachedKeyCode = KeyCode.None;
+
+            if (string.IsNullOrWhiteSpace(normalized) ||
+                normalized.Equals("None", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Enum.TryParse(normalized, true, out cachedKey);
+            Enum.TryParse(normalized, true, out cachedKeyCode);
+        }
+
         private static void HandleHotkeys()
         {
-            bool menuPressed = WasHotkeyPressed(HylandBoostConfig.MenuHotkey.Value);
-            bool hudPressed = WasHotkeyPressed(HylandBoostConfig.HudHotkey.Value);
-            bool presetPressed = WasHotkeyPressed(HylandBoostConfig.CyclePresetHotkey.Value);
-            bool escPressed = WasHotkeyPressed("Escape");
-            bool shiftHeld = IsShiftHeld();
-
-            if (menuPressed)
+            if (WasCachedKeyPressed(_cachedMenuKey, _cachedMenuKeyCode))
                 HylandBoostUI.ToggleMenu();
 
-            if (escPressed && HylandBoostUI.IsMenuOpen)
+            if (HylandBoostUI.IsMenuOpen && WasCachedKeyPressed(Key.Escape, KeyCode.Escape))
                 HylandBoostUI.SetMenuOpen(false);
 
-            if (hudPressed)
+            if (WasCachedKeyPressed(_cachedHudKey, _cachedHudKeyCode))
             {
-                if (shiftHeld)
+                if (IsShiftHeld())
                 {
                     HylandBoostConfig.ShowPerformanceHud.Value = true;
                     HylandBoostConfig.ShowDetailedHud.Value = !HylandBoostConfig.ShowDetailedHud.Value;
@@ -195,20 +242,17 @@ namespace HylandBoost
                 HylandBoostConfig.Save();
             }
 
-            if (presetPressed)
+            if (WasCachedKeyPressed(_cachedPresetKey, _cachedPresetKeyCode))
                 CyclePreset();
         }
 
-        private static bool WasHotkeyPressed(string keyName)
+        private static bool WasCachedKeyPressed(Key key, KeyCode keyCode)
         {
-            if (string.IsNullOrWhiteSpace(keyName) ||
-                keyName.Equals("None", StringComparison.OrdinalIgnoreCase))
-                return false;
-
+            if (key == Key.None && keyCode == KeyCode.None) return false;
             try
             {
                 var kb = Keyboard.current;
-                if (kb != null && Enum.TryParse<Key>(keyName, true, out var key) && key != Key.None)
+                if (kb != null && key != Key.None)
                 {
                     var ctrl = kb[key];
                     return ctrl != null && ctrl.wasPressedThisFrame;
@@ -218,8 +262,8 @@ namespace HylandBoost
             {
                 try
                 {
-                    if (Enum.TryParse<KeyCode>(keyName, true, out var kc) && kc != KeyCode.None)
-                        return Input.GetKeyDown(kc);
+                    if (keyCode != KeyCode.None)
+                        return Input.GetKeyDown(keyCode);
                 }
                 catch { }
             }

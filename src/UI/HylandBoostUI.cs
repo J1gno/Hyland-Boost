@@ -9,8 +9,8 @@ using UnityEngine;
 namespace HylandBoost.UI
 {
     /// <summary>
-    /// Clean, Minecraft HylandBoost-inspired dark tabbed Video Settings panel (F9)
-    /// and compact live Performance Telemetry HUD (F8).
+    /// Clean dark tabbed Video Settings overlay (F9) and compact live Performance HUD (F8).
+    /// Zero allocations or IMGUI work when both HUD and Menu are closed.
     /// </summary>
     public static class HylandBoostUI
     {
@@ -22,6 +22,16 @@ namespace HylandBoost.UI
         private static Rect _windowRect = new(80f, 60f, 700f, 540f);
         private static bool _stylesReady;
         private static bool _dirty;
+
+        // Cached HUD text lines (rebuilt at ~3Hz instead of 2x per frame in OnGUI)
+        private static float _nextHudTextRefresh;
+        private static string _hudLine1 = string.Empty;
+        private static string _hudLine2 = string.Empty;
+        private static string _hudLine3 = string.Empty;
+        private static string _hudLine4 = string.Empty;
+        private static string _hudLine5 = string.Empty;
+        private static string _hudLine6 = string.Empty;
+        private static string _hudLine7 = string.Empty;
 
         private static CursorLockMode _prevLockState;
         private static bool _prevCursorVisible;
@@ -111,9 +121,12 @@ namespace HylandBoost.UI
 
         public static void OnGUI()
         {
+            bool showHud = HylandBoostConfig.ShowPerformanceHud.Value;
+            if (!showHud && !IsMenuOpen) return;
+
             EnsureStyles();
 
-            if (HylandBoostConfig.ShowPerformanceHud.Value)
+            if (showHud)
                 DrawPerformanceHud();
 
             if (IsMenuOpen)
@@ -129,6 +142,28 @@ namespace HylandBoost.UI
         private static void DrawPerformanceHud()
         {
             bool detailed = HylandBoostConfig.ShowDetailedHud.Value;
+            float now = Time.realtimeSinceStartup;
+            if (now >= _nextHudTextRefresh || _hudLine1.Length == 0)
+            {
+                _nextHudTextRefresh = now + 0.35f;
+                string fpsColor = PerformanceMonitor.AverageFps >= 60f ? "#69F0AE"
+                                : PerformanceMonitor.AverageFps >= 35f ? "#FFD740"
+                                : "#FF5252";
+                string status = HylandBoostConfig.ModEnabled.Value ? HylandBoostConfig.ActivePreset.Value : "VANILLA";
+
+                _hudLine1 = $"<b><color=#79E2B6>HYLANDBOOST</color></b> <color=#9EABB8>[{status}]</color>  <color={fpsColor}><b>{PerformanceMonitor.AverageFps:0} FPS</b></color>";
+                _hudLine2 = $"Frame: <b>{PerformanceMonitor.FrameTimeMs:0.0}ms</b> | 1% Low: <b>{PerformanceMonitor.OnePercentLowFps:0}</b>";
+                _hudLine3 = $"Heap: <b>{PerformanceMonitor.ManagedHeapMb:0}MB</b> | Mod: <b>{PerformanceMonitor.ModTickMs:0.00}ms</b> | {HylandBoostConfig.MenuHotkey.Value}: Menu";
+
+                if (detailed)
+                {
+                    _hudLine4 = $"GPU: <b>{ModCompat.GpuVendorName}</b> ({ModCompat.GpuVramMb}MB) | GC0: <b>{PerformanceMonitor.GcGen0Count}</b>";
+                    _hudLine5 = $"GPU Instanced: <b>+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted}</b> | Small Shad Off: <b>{BatchingAndInstancingOptimizer.SmallPropShadowsStripped}</b>";
+                    _hudLine6 = $"Lights: <b>{SmartCullingOptimizer.OptimizedLightsTuned}</b> | VLB Culled: <b>{SmartCullingOptimizer.VolumetricBeamsCulled}</b> | Particles: <b>{SmartCullingOptimizer.ParticlesCulled}</b>";
+                    _hudLine7 = $"<color=#7D8A97>{HylandBoostConfig.MenuHotkey.Value}: Settings | {HylandBoostConfig.HudHotkey.Value}: HUD | Shift+{HylandBoostConfig.HudHotkey.Value}: Compact</color>";
+                }
+            }
+
             float w = detailed ? 320f : 235f;
             float h = detailed ? 148f : 70f;
             Rect rect = new(14f, 14f, w, h);
@@ -139,43 +174,17 @@ namespace HylandBoost.UI
             float x = rect.x + 10f;
             float cw = rect.width - 20f;
 
-            string fpsColor = PerformanceMonitor.AverageFps >= 60f ? "#69F0AE"
-                            : PerformanceMonitor.AverageFps >= 35f ? "#FFD740"
-                            : "#FF5252";
-
-            string status = HylandBoostConfig.ModEnabled.Value ? HylandBoostConfig.ActivePreset.Value : "VANILLA";
-            GUI.Label(new Rect(x, y, cw, 20f),
-                $"<b><color=#79E2B6>HYLANDBOOST</color></b> <color=#9EABB8>[{status}]</color>  <color={fpsColor}><b>{PerformanceMonitor.AverageFps:0} FPS</b></color>",
-                _hudTextStyle);
-            y += 19f;
-
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"Frame: <b>{PerformanceMonitor.FrameTimeMs:0.0}ms</b> | 1% Low: <b>{PerformanceMonitor.OnePercentLowFps:0}</b>",
-                _hudTextStyle);
-            y += 18f;
-
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"Heap: <b>{PerformanceMonitor.ManagedHeapMb:0}MB</b> | Mod: <b>{PerformanceMonitor.ModTickMs:0.00}ms</b> | {HylandBoostConfig.MenuHotkey.Value}: Menu",
-                _hudTextStyle);
+            GUI.Label(new Rect(x, y, cw, 20f), _hudLine1, _hudTextStyle); y += 19f;
+            GUI.Label(new Rect(x, y, cw, 18f), _hudLine2, _hudTextStyle); y += 18f;
+            GUI.Label(new Rect(x, y, cw, 18f), _hudLine3, _hudTextStyle);
 
             if (!detailed) return;
 
             y += 22f;
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"GPU: <b>{ModCompat.GpuVendorName}</b> ({ModCompat.GpuVramMb}MB) | GC0: <b>{PerformanceMonitor.GcGen0Count}</b>",
-                _hudTextStyle);
-            y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"GPU Instanced: <b>+{BatchingAndInstancingOptimizer.InstancedMaterialsBoosted}</b> | Small Shad Off: <b>{BatchingAndInstancingOptimizer.SmallPropShadowsStripped}</b>",
-                _hudTextStyle);
-            y += 18f;
-            GUI.Label(new Rect(x, y, cw, 18f),
-                $"Lights: <b>{SmartCullingOptimizer.OptimizedLightsTuned}</b> | VLB Culled: <b>{SmartCullingOptimizer.VolumetricBeamsCulled}</b> | Particles: <b>{SmartCullingOptimizer.ParticlesCulled}</b>",
-                _hudTextStyle);
-            y += 18f;
-            GUI.Label(new Rect(x, y, cw, 16f),
-                $"<color=#7D8A97>{HylandBoostConfig.MenuHotkey.Value}: Settings | {HylandBoostConfig.HudHotkey.Value}: HUD | Shift+{HylandBoostConfig.HudHotkey.Value}: Compact</color>",
-                _hudTextStyle);
+            GUI.Label(new Rect(x, y, cw, 18f), _hudLine4, _hudTextStyle); y += 18f;
+            GUI.Label(new Rect(x, y, cw, 18f), _hudLine5, _hudTextStyle); y += 18f;
+            GUI.Label(new Rect(x, y, cw, 18f), _hudLine6, _hudTextStyle); y += 18f;
+            GUI.Label(new Rect(x, y, cw, 16f), _hudLine7, _hudTextStyle);
         }
 
         private static void DrawSettingsWindow(int id)

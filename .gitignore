@@ -1,6 +1,7 @@
 # Build outputs
 bin/
 obj/
+dist/
 *.dll
 *.pdb
 *.nupkg
