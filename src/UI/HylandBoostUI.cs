@@ -44,6 +44,7 @@ namespace HylandBoost.UI
         private static GUIStyle _headerStyle;
         private static GUIStyle _subHeaderStyle;
         private static GUIStyle _labelStyle;
+        private static GUIStyle _noteStyle;
         private static GUIStyle _valueStyle;
         private static GUIStyle _tabStyle;
         private static GUIStyle _tabActiveStyle;
@@ -263,116 +264,180 @@ namespace HylandBoost.UI
         private static void DrawGeneralTab()
         {
             Section("Master Controls");
-            ToggleRow("Enable Hyland Boost Engine", HylandBoostConfig.ModEnabled);
-            ToggleRow("Show Performance HUD (F8)", HylandBoostConfig.ShowPerformanceHud);
-            ToggleRow("Show Detailed Telemetry in HUD (Shift+F8)", HylandBoostConfig.ShowDetailedHud);
-            ToggleRow("Write Profile Telemetry to UserData/HylandBoost/debug.log", HylandBoostConfig.EnableDebugLog);
+            ToggleRow("Enable Hyland Boost Engine", HylandBoostConfig.ModEnabled,
+                "Turns all Hyland Boost optimizations on or off. Turning OFF restores original Vanilla settings immediately. (Safe)");
+            ToggleRow("Show Performance HUD (F8)", HylandBoostConfig.ShowPerformanceHud,
+                "Shows a small FPS & frame-time counter in the top-left corner. Turning OFF uses zero HUD overhead. (Safe • No FPS gain)");
+            ToggleRow("Show Detailed Telemetry in HUD (Shift+F8)", HylandBoostConfig.ShowDetailedHud,
+                "Adds GPU name, memory, and culling counters to the corner HUD. (Safe • No FPS gain)");
+            ToggleRow("Enable Troubleshooting Debug Log", HylandBoostConfig.EnableDebugLog,
+                "Writes hardware & scene stats to UserData/HylandBoost/debug.log. Keep OFF unless troubleshooting a bug. (Safe)");
 
             Section("Frame Pacing & Display");
-            CycleIntRow("VSync Mode", HylandBoostConfig.VSyncMode, new[] { -1, 0, 1 }, new[] { "Game Default", "Off", "On" });
+            CycleIntRow("VSync Mode", HylandBoostConfig.VSyncMode, new[] { -1, 0, 1 }, new[] { "Game Default", "Off", "On" },
+                "Syncs FPS to monitor refresh rate to prevent screen tearing. Keep Game Default for G-Sync/RTSS; Off reduces input lag. (Safe)");
             CycleIntRow("FPS Limit", HylandBoostConfig.TargetFps, new[] { -1, 0, 60, 90, 120, 144, 165, 240 },
-                new[] { "Default", "Unlimited", "60", "90", "120", "144", "165", "240" });
+                new[] { "Default", "Unlimited", "60", "90", "120", "144", "165", "240" },
+                "Caps maximum framerate to keep GPU temps & frame pacing steady. Default lets game settings or RTSS decide. (Safe)");
 
             Section("Spatial Upscaling (FSR 1.0 - Works on NVIDIA, AMD & Intel)");
-            SliderRow("Render Scale", HylandBoostConfig.RenderScale, 0.50f, 1.00f, v => $"{Mathf.RoundToInt(v * 100f)}%");
-            ToggleRow("Use FSR 1.0 Spatial Upscaling (when Render Scale < 100%)", HylandBoostConfig.UseFsrUpscaling);
-            SliderRow("FSR Sharpness", HylandBoostConfig.FsrSharpness, 0.0f, 1.0f, v => $"{Mathf.RoundToInt(v * 100f)}%");
+            SliderRow("Render Scale", HylandBoostConfig.RenderScale, 0.50f, 1.00f, v => $"{Mathf.RoundToInt(v * 100f)}%",
+                "Renders 3D graphics at lower resolution then upscales cleanly. 80-90% gives a BIG GPU FPS boost with minimal blur. (Safe • High FPS gain)");
+            ToggleRow("Use FSR 1.0 Spatial Upscaling (when Render Scale < 100%)", HylandBoostConfig.UseFsrUpscaling,
+                "Uses sharper FSR 1.0 upscaling when Render Scale is below 100%. Works on NVIDIA, AMD & Intel GPUs. (Safe • Recommended ON)");
+            SliderRow("FSR Sharpness", HylandBoostConfig.FsrSharpness, 0.0f, 1.0f, v => $"{Mathf.RoundToInt(v * 100f)}%",
+                "Controls edge crispness when FSR 1.0 is active. 75-85% looks sharpest without haloing. (Safe • Visual only)");
         }
 
         private static void DrawQualityTab()
         {
             Section("URP Pipeline & Batching");
-            ToggleRow("Force URP SRP Batcher", HylandBoostConfig.ForceSrpBatcher);
-            ToggleRow("Enable URP Dynamic Batching", HylandBoostConfig.EnableDynamicBatching);
-            ToggleRow("Fast sRGB & Discard Render Store Actions", HylandBoostConfig.FastSrgbAndDiscardStore);
-            CycleIntRow("MSAA Samples", HylandBoostConfig.MsaaSamples, new[] { 1, 2, 4 }, new[] { "Off", "2x", "4x" });
-            CycleIntRow("Camera Anti-Aliasing", HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2, 3 }, new[] { "Default", "Off", "FXAA", "SMAA", "TAA" });
-            ToggleRow("HDR Rendering", HylandBoostConfig.AllowHdr);
-            ToggleRow("Camera Depth Texture", HylandBoostConfig.AllowDepthTexture);
-            ToggleRow("Camera Opaque Texture", HylandBoostConfig.AllowOpaqueTexture);
-            CycleIntRow("Opaque Texture Downsampling", HylandBoostConfig.OpaqueDownsampling, new[] { 0, 1, 2, 3 }, new[] { "None", "2x Bilinear", "4x Box", "4x Bilinear" });
+            ToggleRow("Force URP SRP Batcher", HylandBoostConfig.ForceSrpBatcher,
+                "Groups similar materials so your CPU sends work to your GPU much faster. Always keep ON. (Safe • High FPS gain)");
+            ToggleRow("Enable URP Dynamic Batching", HylandBoostConfig.EnableDynamicBatching,
+                "Combines small moving objects into fewer draw calls to reduce CPU load. (Safe • Small-Med FPS gain)");
+            ToggleRow("Fast sRGB & Render Store Optimization", HylandBoostConfig.FastSrgbAndDiscardStore,
+                "Uses faster color math and GPU-vendor-safe buffer handling (Auto on NVIDIA, Discard on AMD). (Safe • Small FPS gain)");
+            CycleIntRow("MSAA Samples", HylandBoostConfig.MsaaSamples, new[] { 1, 2, 4 }, new[] { "Off", "2x", "4x" },
+                "Hardware edge smoothing. Very heavy on GPU — keep Off and use FXAA/SMAA/TAA below for much better FPS. (Safe • High FPS gain when Off)");
+            CycleIntRow("Camera Anti-Aliasing", HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2, 3 }, new[] { "Default", "Off", "FXAA", "SMAA", "TAA" },
+                "Smooths jagged edges. FXAA is fastest; SMAA is sharper; TAA reduces shimmering; Off gives max FPS. (Safe • Small-Med FPS gain)");
+            ToggleRow("HDR Rendering", HylandBoostConfig.AllowHdr,
+                "Preserves rich stylized lighting and bright highlights. Keep ON — turning OFF can make colors look flat. (Safe • Small FPS gain if Off)");
+            ToggleRow("Camera Depth Texture", HylandBoostConfig.AllowDepthTexture,
+                "Needed by water, fog, and outlines. Keep ON — turning OFF breaks fog and water visuals! (Caution: keep ON)");
+            ToggleRow("Camera Opaque Texture", HylandBoostConfig.AllowOpaqueTexture,
+                "Needed by glass and transparent surfaces. Keep ON with 2x/4x downsampling below for clean glass. (Caution: keep ON)");
+            CycleIntRow("Opaque Texture Downsampling", HylandBoostConfig.OpaqueDownsampling, new[] { 0, 1, 2, 3 }, new[] { "None", "2x Bilinear", "4x Box", "4x Bilinear" },
+                "Lowers resolution of behind-glass refraction buffers. 2x or 4x saves GPU power with almost no visible difference. (Safe • Small FPS gain)");
 
             Section("Geometry, Textures & Animation");
-            SliderRow("LOD Bias (lower = faster)", HylandBoostConfig.LodBias, 0.30f, 1.50f, v => $"{v:0.00}x");
-            CycleIntRow("Maximum LOD Level", HylandBoostConfig.MaximumLodLevel, new[] { 0, 1, 2 }, new[] { "0 (Full)", "1 (Skip LOD0)", "2 (Low)" });
-            CycleIntRow("Texture Resolution (Mipmap Limit)", HylandBoostConfig.TextureMipmapLimit, new[] { 0, 1, 2 }, new[] { "Full", "Half", "Quarter" });
-            ToggleRow("Texture Mipmap Streaming", HylandBoostConfig.EnableMipmapStreaming);
-            CycleIntRow("Skinned Mesh Bone Weights", HylandBoostConfig.SkinWeightsQuality, new[] { 1, 2, 4 }, new[] { "1 Bone", "2 Bones", "4 Bones" });
-            CycleIntRow("Anisotropic Filtering", HylandBoostConfig.AnisotropicMode, new[] { 0, 1, 2 }, new[] { "Off", "Per Texture", "Force On" });
-            ToggleRow("Realtime Reflection Probes", HylandBoostConfig.RealtimeReflectionProbes);
+            SliderRow("LOD Bias (lower = faster)", HylandBoostConfig.LodBias, 0.30f, 1.50f, v => $"{v:0.00}x",
+                "Controls how early distant buildings/props switch to simpler 3D models. 0.65-0.85 boosts FPS with minor pop-in. (Safe • Med FPS gain)");
+            CycleIntRow("Maximum LOD Level", HylandBoostConfig.MaximumLodLevel, new[] { 0, 1, 2 }, new[] { "0 (Full)", "1 (Skip LOD0)", "2 (Low)" },
+                "Skips highest-detail models even up close. Keep 0 unless on a very slow GPU (1+ makes close objects look blocky). (Safe • Med FPS gain)");
+            CycleIntRow("Texture Resolution (Mipmap Limit)", HylandBoostConfig.TextureMipmapLimit, new[] { 0, 1, 2 }, new[] { "Full", "Half", "Quarter" },
+                "Shrinks all world textures to save VRAM. Keep Full unless your GPU has <=3GB VRAM (Half looks blurry). (Safe • VRAM saver)");
+            ToggleRow("Texture Mipmap Streaming", HylandBoostConfig.EnableMipmapStreaming,
+                "Loads high-res textures only for objects near you, saving VRAM and reducing hitching. (Safe • Stutter & VRAM fix)");
+            CycleIntRow("Skinned Mesh Bone Weights", HylandBoostConfig.SkinWeightsQuality, new[] { 1, 2, 4 }, new[] { "1 Bone", "2 Bones", "4 Bones" },
+                "Controls NPC animation smoothness. 2 Bones cuts ~40% animation cost with clean joints; 1 Bone can pinch elbows. (Safe • Med CPU/GPU gain)");
+            CycleIntRow("Anisotropic Filtering", HylandBoostConfig.AnisotropicMode, new[] { 0, 1, 2 }, new[] { "Off", "Per Texture", "Force On" },
+                "Keeps roads and floors sharp at an angle. Per Texture costs almost zero FPS and prevents blurry ground. (Safe • Keep Per Texture)");
+            ToggleRow("Realtime Reflection Probes", HylandBoostConfig.RealtimeReflectionProbes,
+                "Updates live shiny reflections in real time. Keeping OFF saves significant GPU power with tiny visual impact. (Safe • Med FPS gain when Off)");
 
             Section("Post-Processing & Renderer Features");
-            ToggleRow("Preserve Gameplay & Mod Post-FX (BlueSkyMod / Drug Effects)", HylandBoostConfig.RespectGameplayAndModPostFx);
-            ToggleRow("SSAO (Screen-Space Ambient Occlusion - Heavy)", HylandBoostConfig.EnableSsao);
-            ToggleRow("God Rays", HylandBoostConfig.EnableGodRays);
-            ToggleRow("Beautify Full-Screen Filter (Heavy on iGPUs)", HylandBoostConfig.EnableBeautify);
-            ToggleRow("Bloom", HylandBoostConfig.EnableBloom);
-            ToggleRow("Depth of Field", HylandBoostConfig.EnableDepthOfField);
-            ToggleRow("Chromatic Aberration", HylandBoostConfig.EnableChromaticAberration);
-            ToggleRow("Vignette", HylandBoostConfig.EnableVignette);
+            ToggleRow("Preserve Gameplay & Mod Post-FX (BlueSkyMod / Drug Effects)", HylandBoostConfig.RespectGameplayAndModPostFx,
+                "Keeps active drug visuals and mods like Blue Sky Mod working even when Bloom/CA are turned off below. (Safe • Recommended ON)");
+            ToggleRow("SSAO (Screen-Space Ambient Occlusion - Heavy)", HylandBoostConfig.EnableSsao,
+                "Adds soft dark contact shadows in corners. Very heavy on GPU — turning OFF gives a BIG FPS jump! (Safe • High FPS gain when Off)");
+            ToggleRow("God Rays", HylandBoostConfig.EnableGodRays,
+                "Adds glowing sunbeams through the sky. Turning OFF gives a nice GPU boost outdoors. (Safe • Med FPS gain when Off)");
+            ToggleRow("Beautify Full-Screen Filter (Heavy on iGPUs)", HylandBoostConfig.EnableBeautify,
+                "Extra color-sharpening filter over the whole screen. Turning OFF saves 2-4ms on mid/low GPUs & laptops. (Safe • High FPS gain when Off)");
+            ToggleRow("Bloom", HylandBoostConfig.EnableBloom,
+                "Adds a soft glow around bright lights and signs. Low-medium GPU cost. (Safe • Small FPS gain when Off)");
+            ToggleRow("Depth of Field", HylandBoostConfig.EnableDepthOfField,
+                "Blurs distant backgrounds. OFF by default for sharper vision and free extra FPS. (Safe • Small-Med FPS gain when Off)");
+            ToggleRow("Chromatic Aberration", HylandBoostConfig.EnableChromaticAberration,
+                "Adds color fringing around screen edges. Turning OFF looks cleaner with a tiny FPS win. (Safe • Tiny FPS gain)");
+            ToggleRow("Vignette", HylandBoostConfig.EnableVignette,
+                "Subtly darkens screen corners. Very cheap effect — personal visual preference. (Safe • Tiny FPS gain)");
         }
 
         private static void DrawShadowsTab()
         {
             Section("Directional Sun Shadows");
-            ToggleRow("Enable Main Shadows", HylandBoostConfig.EnableMainShadows);
+            ToggleRow("Enable Main Shadows", HylandBoostConfig.EnableMainShadows,
+                "Toggles outdoor sun shadows. Turning OFF gives a huge FPS boost, but makes the world look flat. (Safe • Very High FPS gain if Off)");
             CycleIntRow("Main Shadow Resolution", HylandBoostConfig.MainShadowResolution,
-                new[] { 256, 512, 1024, 2048, 4096 }, new[] { "256", "512", "1024", "2048", "4096" });
-            SliderRow("Shadow Draw Distance", HylandBoostConfig.ShadowDistance, 15f, 150f, v => $"{v:0}m");
-            CycleIntRow("Shadow Cascades", HylandBoostConfig.ShadowCascades, new[] { 1, 2, 3, 4 }, new[] { "1", "2", "3", "4" });
+                new[] { 256, 512, 1024, 2048, 4096 }, new[] { "256", "512", "1024", "2048", "4096" },
+                "Sharpness of sun shadows. 1024 is the best balance; 512 is great for low-end GPUs. (Safe • High FPS gain at 512-1024)");
+            SliderRow("Shadow Draw Distance", HylandBoostConfig.ShadowDistance, 15f, 150f, v => $"{v:0}m",
+                "How far away sun shadows appear. Lowering to 40-65m cuts heavy GPU & CPU shadow work. (Safe • High FPS gain)");
+            CycleIntRow("Shadow Cascades", HylandBoostConfig.ShadowCascades, new[] { 1, 2, 3, 4 }, new[] { "1", "2", "3", "4" },
+                "Number of shadow quality zones. 2 cascades cuts shadow passes in half vs 4; 1 is fastest. (Safe • High FPS gain)");
             CycleIntRow("Soft Shadow Quality", HylandBoostConfig.SoftShadowQualityLevel,
-                new[] { 0, 1, 2, 3 }, new[] { "Off (Hard)", "Low", "Medium", "High" });
+                new[] { 0, 1, 2, 3 }, new[] { "Off (Hard)", "Low", "Medium", "High" },
+                "Smooths jagged shadow edges. Low looks great and runs fast; Off gives hard shadows for max FPS. (Safe • Med FPS gain)");
 
             Section("Local / Point / Spot Lights");
-            ToggleRow("Enable Additional Light Shadows", HylandBoostConfig.EnableAdditionalLightShadows);
+            ToggleRow("Enable Additional Light Shadows", HylandBoostConfig.EnableAdditionalLightShadows,
+                "Lets street lamps & indoor lights cast shadows. Turning OFF boosts night/indoor FPS significantly. (Safe • High FPS gain when Off)");
             CycleIntRow("Additional Shadow Atlas", HylandBoostConfig.AdditionalShadowResolution,
-                new[] { 256, 512, 1024, 2048 }, new[] { "256", "512", "1024", "2048" });
+                new[] { 256, 512, 1024, 2048 }, new[] { "256", "512", "1024", "2048" },
+                "Sharpness of lamp/indoor light shadows when enabled above. 512 is fast and clean. (Safe • Med FPS gain)");
             CycleIntRow("Max Additional Lights Per Object", HylandBoostConfig.MaxAdditionalLightsPerObject,
-                new[] { 0, 1, 2, 4, 6, 8 }, new[] { "0", "1", "2", "4", "6", "8" });
-            SliderRow("Schedule I World Light Distance Scale", HylandBoostConfig.OptimizedLightDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%");
-            SliderRow("Shadow LOD Distance Scale", HylandBoostConfig.ShadowLodDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%");
+                new[] { 0, 1, 2, 4, 6, 8 }, new[] { "0", "1", "2", "4", "6", "8" },
+                "Limits how many nearby lamps can light up one surface at once. 2-4 saves heavy GPU shading at night. (Safe • Med-High FPS gain)");
+            SliderRow("Schedule I World Light Distance Scale", HylandBoostConfig.OptimizedLightDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                "Turns off far-away town & building lights sooner. Huge night-time FPS boost at 50-75%. (Safe • High FPS gain)");
+            SliderRow("Shadow LOD Distance Scale", HylandBoostConfig.ShadowLodDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                "Fades local light shadows out sooner at a distance. (Safe • Med FPS gain)");
 
             Section("Small Clutter Shadow Stripping");
-            ToggleRow("Disable Shadow Casting on Tiny Props", HylandBoostConfig.StripSmallPropShadows);
-            SliderRow("Small Prop Cutoff Radius", HylandBoostConfig.SmallPropShadowRadius, 0.10f, 1.50f, v => $"{v:0.00}m");
+            ToggleRow("Disable Shadow Casting on Tiny Props", HylandBoostConfig.StripSmallPropShadows,
+                "Stops tiny bottles, trash, and small clutter from casting expensive shadows. Virtually invisible visually! (Safe • Med-High FPS gain)");
+            SliderRow("Small Prop Cutoff Radius", HylandBoostConfig.SmallPropShadowRadius, 0.10f, 1.50f, v => $"{v:0.00}m",
+                "Objects smaller than this radius won't cast shadows. 0.35-0.50m hides clutter shadows without touching furniture. (Safe)");
         }
 
         private static void DrawCullingTab()
         {
             Section("Draw-Call Instancing & Camera Culling");
-            ToggleRow("Force GPU Instancing on Eligible Scene Materials", HylandBoostConfig.EnableGpuInstancingBoost);
-            ToggleRow("Mod-Safe Shader Allowlist (Protects Custom Mod Shaders)", HylandBoostConfig.StrictSafeShaderInstancing);
-            ToggleRow("Use Spherical Camera Layer Culling", HylandBoostConfig.EnableSphericalLayerCulling);
-            SliderRow("Camera Far Clip Plane (0 = Vanilla)", HylandBoostConfig.FarClipDistance, 0f, 900f, v => v < 50f ? "Vanilla" : $"{v:0}m");
-            SliderRow("Schedule I Layer Cull Scale (Trash/NPC/Items)", HylandBoostConfig.LayerCullScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%");
-            ToggleRow("Optimize Built-In Burst ShadowCasterCuller", HylandBoostConfig.OptimizeShadowCasterCuller);
+            ToggleRow("Force GPU Instancing on Eligible Scene Materials", HylandBoostConfig.EnableGpuInstancingBoost,
+                "Batches identical props & buildings together once per scene load for faster rendering. Keep ON! (Safe • High FPS gain)");
+            ToggleRow("Mod-Safe Shader Allowlist (Protects Custom Mod Shaders)", HylandBoostConfig.StrictSafeShaderInstancing,
+                "Only applies instancing to verified Unity/Schedule I shaders so custom modded items never glitch. Keep ON! (Safe • Mod-safe)");
+            ToggleRow("Use Spherical Camera Layer Culling", HylandBoostConfig.EnableSphericalLayerCulling,
+                "Hides distant objects smoothly by true distance instead of screen edge, preventing corner pop-in. (Safe • Small FPS gain)");
+            SliderRow("Camera Far Clip Plane (0 = Vanilla)", HylandBoostConfig.FarClipDistance, 0f, 900f, v => v < 50f ? "Vanilla" : $"{v:0}m",
+                "Maximum view distance before far-away terrain stops drawing. 300-450m is great for Hyland Point. (Safe • Med FPS gain)");
+            SliderRow("Schedule I Layer Cull Scale (Trash/NPC/Items)", HylandBoostConfig.LayerCullScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                "Hides far-away trash, stored items, glass, and distant NPCs sooner. 65-80% boosts busy town FPS. (Safe • Med-High FPS gain)");
+            ToggleRow("Optimize Built-In Burst ShadowCasterCuller", HylandBoostConfig.OptimizeShadowCasterCuller,
+                "Ensures Schedule I's built-in off-screen shadow culler stays active and responsive. (Safe • Med FPS gain)");
 
             Section("Volumetric Light Beams (VLB) - Big GPU Win");
-            ToggleRow("Disable All Volumetric Light Beams", HylandBoostConfig.DisableVolumetricBeams);
-            SliderRow("Volumetric Beam Cull Distance", HylandBoostConfig.VolumetricBeamCullDistance, 10f, 120f, v => $"{v:0}m");
-            ToggleRow("Disable Volumetric Dust Particles", HylandBoostConfig.DisableVolumetricDust);
+            ToggleRow("Disable All Volumetric Light Beams", HylandBoostConfig.DisableVolumetricBeams,
+                "Removes glowing fog-cone beams from streetlamps & headlights. Huge night FPS boost on mid/low GPUs! (Safe • High GPU gain)");
+            SliderRow("Volumetric Beam Cull Distance", HylandBoostConfig.VolumetricBeamCullDistance, 10f, 120f, v => $"{v:0}m",
+                "Hides glowing light cones beyond this distance when beams are enabled. 30-45m looks great and runs fast. (Safe • Med FPS gain)");
+            ToggleRow("Disable Volumetric Dust Particles", HylandBoostConfig.DisableVolumetricDust,
+                "Removes tiny floating dust specks inside light beams that cause heavy GPU overdraw. Barely noticeable! (Safe • Med FPS gain)");
 
             Section("Entities, Particles & World-Space UI");
-            SliderRow("NPC Avatar Cull Distance Scale", HylandBoostConfig.AvatarCullDistanceScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%");
-            ToggleRow("Cull Off-Screen NPC Animators", HylandBoostConfig.CullOffscreenAnimators);
-            SliderRow("Particle System Cull Distance", HylandBoostConfig.ParticleCullDistance, 15f, 150f, v => $"{v:0}m");
-            SliderRow("World-Space Canvas Cull Distance", HylandBoostConfig.WorldCanvasCullDistance, 10f, 80f, v => $"{v:0}m");
+            SliderRow("NPC Avatar Cull Distance Scale", HylandBoostConfig.AvatarCullDistanceScale, 0.35f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
+                "Hides very distant NPC body models sooner (NPCs still simulate normally!). 70-85% saves CPU/GPU. (Safe • Med FPS gain)");
+            ToggleRow("Cull Off-Screen NPC Animators", HylandBoostConfig.CullOffscreenAnimators,
+                "Stops calculating bone animations for NPCs behind you or off-screen. Free CPU win! (Safe • Med CPU gain)");
+            SliderRow("Particle System Cull Distance", HylandBoostConfig.ParticleCullDistance, 15f, 150f, v => $"{v:0}m",
+                "Hides smoke, sparks, and effects beyond this distance (never hides your own player effects). (Safe • Small-Med FPS gain)");
+            SliderRow("World-Space Canvas Cull Distance", HylandBoostConfig.WorldCanvasCullDistance, 10f, 80f, v => $"{v:0}m",
+                "Hides far-away floating world labels (automatically skips shops, stations, phones & mod UIs). (Safe • Small FPS gain)");
         }
 
         private static void DrawCpuTab()
         {
             Section("Stutter Elimination (Incremental Garbage Collector)");
-            ToggleRow("Optimize Incremental GC Time Slice", HylandBoostConfig.OptimizeIncrementalGc);
-            SliderRow("Incremental GC Slice Budget", HylandBoostConfig.IncrementalGcTimeSliceMs, 0.5f, 4.0f, v => $"{v:0.0} ms");
+            ToggleRow("Optimize Incremental GC Time Slice", HylandBoostConfig.OptimizeIncrementalGc,
+                "Spreads memory cleanup across tiny slices so you get fewer sudden 20-40ms freeze spikes. (Safe • Cuts stutters)");
+            SliderRow("Incremental GC Slice Budget", HylandBoostConfig.IncrementalGcTimeSliceMs, 0.5f, 4.0f, v => $"{v:0.0} ms",
+                "Max milliseconds per frame spent cleaning memory. 1.0-1.5ms keeps frames smooth without backlog. (Safe • Stutter fix)");
 
             Section("Asset Streaming & Upload");
-            CycleIntRow("Async Upload Time Slice", HylandBoostConfig.AsyncUploadTimeSliceMs, new[] { 2, 4, 6, 8 }, new[] { "2 ms", "4 ms", "6 ms", "8 ms" });
-            CycleIntRow("Async Upload Buffer Size", HylandBoostConfig.AsyncUploadBufferMb, new[] { 4, 8, 16, 32 }, new[] { "4 MB", "8 MB", "16 MB", "32 MB" });
+            CycleIntRow("Async Upload Time Slice", HylandBoostConfig.AsyncUploadTimeSliceMs, new[] { 2, 4, 6, 8 }, new[] { "2 ms", "4 ms", "6 ms", "8 ms" },
+                "Time per frame spent uploading new textures to GPU. 2-4ms reduces stutters when entering new areas. (Safe • Stutter fix)");
+            CycleIntRow("Async Upload Buffer Size", HylandBoostConfig.AsyncUploadBufferMb, new[] { 4, 8, 16, 32 }, new[] { "4 MB", "8 MB", "16 MB", "32 MB" },
+                "Memory buffer for texture streaming (auto-capped to 8MB on <=4GB GPUs). 16MB is ideal for 6GB+ GPUs. (Safe)");
 
-            Section("Physics Engine");
-            ToggleRow("Disable Physics.autoSyncTransforms (Saves CPU)", HylandBoostConfig.DisableAutoSyncTransforms);
-            CycleFloatRow("Physics Tick Rate", HylandBoostConfig.PhysicsTickRateHz,
-                new[] { 0f, 50f, 40f, 30f }, new[] { "Vanilla", "50 Hz", "40 Hz", "30 Hz" });
+            Section("Physics Engine (Advanced)");
+            ToggleRow("Disable Physics.autoSyncTransforms (Advanced)", HylandBoostConfig.DisableAutoSyncTransforms,
+                "Saves a little CPU by skipping instant collider syncs. CAUTION: Keep OFF if using mods that teleport items/NPCs!");
+            CycleFloatRow("Physics Tick Rate (Advanced)", HylandBoostConfig.PhysicsTickRateHz,
+                new[] { 0f, 50f, 40f, 30f }, new[] { "Vanilla", "50 Hz", "40 Hz", "30 Hz" },
+                "Lowers how often physics calculates per second. CAUTION: Keep Vanilla (50Hz) — lower values can change car/skateboard feel!");
         }
 
         private static void DrawProfilerTab()
@@ -440,7 +505,7 @@ namespace HylandBoost.UI
             GUILayout.EndHorizontal();
         }
 
-        private static void ToggleRow(string label, MelonLoader.MelonPreferences_Entry<bool> entry)
+        private static void ToggleRow(string label, MelonLoader.MelonPreferences_Entry<bool> entry, string note = null)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _labelStyle);
@@ -452,9 +517,10 @@ namespace HylandBoost.UI
                 MarkCustomDirty();
             }
             GUILayout.EndHorizontal();
+            DrawNote(note);
         }
 
-        private static void SliderRow(string label, MelonLoader.MelonPreferences_Entry<float> entry, float min, float max, Func<float, string> fmt)
+        private static void SliderRow(string label, MelonLoader.MelonPreferences_Entry<float> entry, float min, float max, Func<float, string> fmt, string note = null)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _labelStyle, GUILayout.Width(290f));
@@ -468,9 +534,10 @@ namespace HylandBoost.UI
                 entry.Value = next;
                 MarkCustomDirty();
             }
+            DrawNote(note);
         }
 
-        private static void CycleIntRow(string label, MelonLoader.MelonPreferences_Entry<int> entry, int[] values, string[] names)
+        private static void CycleIntRow(string label, MelonLoader.MelonPreferences_Entry<int> entry, int[] values, string[] names, string note = null)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _labelStyle);
@@ -484,9 +551,10 @@ namespace HylandBoost.UI
                 MarkCustomDirty();
             }
             GUILayout.EndHorizontal();
+            DrawNote(note);
         }
 
-        private static void CycleFloatRow(string label, MelonLoader.MelonPreferences_Entry<float> entry, float[] values, string[] names)
+        private static void CycleFloatRow(string label, MelonLoader.MelonPreferences_Entry<float> entry, float[] values, string[] names, string note = null)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _labelStyle);
@@ -501,6 +569,14 @@ namespace HylandBoost.UI
                 MarkCustomDirty();
             }
             GUILayout.EndHorizontal();
+            DrawNote(note);
+        }
+
+        private static void DrawNote(string note)
+        {
+            if (string.IsNullOrEmpty(note)) return;
+            GUILayout.Label(note, _noteStyle);
+            GUILayout.Space(4f);
         }
 
         private static void MarkCustomDirty()
@@ -552,6 +628,14 @@ namespace HylandBoost.UI
                 alignment = TextAnchor.MiddleLeft
             };
             _labelStyle.normal.textColor = new Color(0.88f, 0.91f, 0.94f, 1f);
+
+            _noteStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 10,
+                wordWrap = true,
+                padding = new RectOffset(4, 12, 0, 2)
+            };
+            _noteStyle.normal.textColor = new Color(0.58f, 0.65f, 0.72f, 1f);
 
             _valueStyle = new GUIStyle(GUI.skin.label)
             {
