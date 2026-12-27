@@ -208,15 +208,25 @@ namespace HylandBoost.Core
             }));
             Invoke(dumpAct, "EnabledIf", (Func<bool>)(() => HylandBoostConfig.EnableDebugLog.Value));
 
-            object vanillaAct = Invoke(_mmpMod, "AddAction", "restore_vanilla", "Restore Vanilla Settings", "Vanilla wiederherstellen", (Action)(() =>
+            object resetDefAct = Invoke(_mmpMod, "AddAction", "reset_defaults", "Reset to Mod Defaults", "Mod-Standard wiederherstellen", (Action)(() =>
+            {
+                HylandBoostConfig.ResetToDefaults();
+                HylandBoostMod.ApplyAllOptimizations();
+                Notify(_toneOk, "Reset all Hyland Boost settings to Balanced defaults.", "Alle Hyland Boost-Einstellungen auf Standard (Balanced) zurueckgesetzt.");
+            }));
+            Invoke(resetDefAct, "Confirm",
+                "Reset all Hyland Boost settings and hotkeys back to default (Balanced)?",
+                "Alle Hyland Boost-Einstellungen und Tastenkuerzel auf Standard (Balanced) zuruecksetzen?");
+
+            object vanillaAct = Invoke(_mmpMod, "AddAction", "restore_vanilla", "Revert to Vanilla", "Auf Vanilla zuruecksetzen", (Action)(() =>
             {
                 HylandBoostConfig.ApplyPreset(HylandPreset.Vanilla);
                 HylandBoostMod.ApplyAllOptimizations();
-                Notify(_toneWarn, "Restored pure Vanilla settings.", "Vanilla-Einstellungen wiederhergestellt.");
+                Notify(_toneWarn, "Reverted to pure Vanilla graphics settings.", "Auf Vanilla-Grafikeinstellungen zurueckgesetzt.");
             }));
             Invoke(vanillaAct, "Confirm",
-                "Pause Hyland Boost and restore all original Vanilla graphics settings?",
-                "Hyland Boost pausieren und alle urspruenglichen Vanilla-Grafikeinstellungen wiederherstellen?");
+                "Pause Hyland Boost and revert all graphics settings back to pure Vanilla?",
+                "Hyland Boost pausieren und alle Grafikeinstellungen auf Vanilla zuruecksetzen?");
         }
 
         private static void RegisterPages()
@@ -252,6 +262,26 @@ namespace HylandBoost.Core
                 "Shows a small FPS & frame-time counter in the corner. Keeping OFF uses zero HUD overhead. (Safe • No FPS gain)");
             AddToggle(sPreset, "detailed_hud", "Detailed HUD", "Detailliertes HUD", HylandBoostConfig.ShowDetailedHud,
                 "Adds GPU name, memory, and active culling counts to the corner HUD. (Safe • No FPS gain)");
+
+            object btnResetDef = Invoke(sPreset, "Button", "btn_reset_defaults", "Reset to Mod Defaults (Balanced)", "Auf Standard (Balanced) zuruecksetzen", (Action)(() =>
+            {
+                HylandBoostConfig.ResetToDefaults();
+                HylandBoostMod.ApplyAllOptimizations();
+                Notify(_toneOk, "Reset to Hyland Boost defaults (Balanced) and saved.", "Auf Standard (Balanced) zurueckgesetzt und gespeichert.");
+            }));
+            Invoke(btnResetDef, "Hint",
+                "Resets every Hyland Boost option and hotkey back to recommended Balanced defaults and auto-saves. (Safe)",
+                "Setzt alle Hyland Boost-Optionen auf Standard (Balanced) zurueck und speichert automatisch.");
+
+            object btnVanilla = Invoke(sPreset, "Button", "btn_revert_vanilla", "Revert to Vanilla", "Auf Vanilla zuruecksetzen", (Action)(() =>
+            {
+                HylandBoostConfig.ApplyPreset(HylandPreset.Vanilla);
+                HylandBoostMod.ApplyAllOptimizations();
+                Notify(_toneWarn, "Reverted to pure Vanilla graphics and saved.", "Auf Vanilla zurueckgesetzt und gespeichert.");
+            }));
+            Invoke(btnVanilla, "Hint",
+                "Disables all Hyland Boost changes and restores your original unmodified game graphics immediately. (Safe)",
+                "Deaktiviert Hyland Boost und stellt sofort die urspruenglichen Vanilla-Einstellungen wieder her.");
 
             object sStatus = Invoke(pOverview, "AddSection", "status", "Live Status", "Live-Status");
             Invoke(sStatus, "Layout", _layoutTiles);

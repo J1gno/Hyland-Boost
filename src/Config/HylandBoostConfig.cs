@@ -446,6 +446,21 @@ namespace HylandBoost.Config
             Save();
         }
 
+        public static void ResetToDefaults()
+        {
+            ShowPerformanceHud.Value = true;
+            ShowDetailedHud.Value = false;
+            EnableDebugLog.Value = false;
+            MenuHotkey.Value = "F9";
+            HudHotkey.Value = "F8";
+            CyclePresetHotkey.Value = "F10";
+            TargetFps.Value = -1;
+            VSyncMode.Value = -1;
+            RespectGameplayAndModPostFx.Value = true;
+            StrictSafeShaderInstancing.Value = true;
+            ApplyPreset(HylandPreset.Balanced);
+        }
+
         public static bool IsSavingInternally { get; private set; }
 
         public static void Save()

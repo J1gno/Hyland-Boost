@@ -110,6 +110,7 @@ namespace HylandBoost
                                HylandBoostConfig.EnableDebugLog.Value;
             PerformanceMonitor.Tick(needMetrics);
             HandleHotkeys();
+            HylandBoostUI.TickAutoSave();
 
             float now = Time.realtimeSinceStartup;
 

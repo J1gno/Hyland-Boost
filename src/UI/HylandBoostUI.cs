@@ -18,7 +18,24 @@ namespace HylandBoost.UI
         private static Vector2 _scrollPos;
         private static Rect _windowRect = new(80f, 60f, 700f, 540f);
         private static bool _stylesReady;
-        private static bool _dirty;
+        private static bool _pendingAutoSave;
+        private static float _autoSaveDueTime;
+        private static float _savedFlashUntil;
+
+        public static void TickAutoSave()
+        {
+            if (!_pendingAutoSave) return;
+            if (Time.realtimeSinceStartup >= _autoSaveDueTime)
+                FlushAutoSave();
+        }
+
+        private static void FlushAutoSave()
+        {
+            _pendingAutoSave = false;
+            HylandBoostMod.ApplyAllOptimizations();
+            HylandBoostConfig.Save();
+            _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
+        }
 
         private static float _nextHudTextRefresh;
         private static string _hudLine1 = string.Empty;
@@ -88,12 +105,8 @@ namespace HylandBoost.UI
                 }
                 else
                 {
-                    if (_dirty)
-                    {
-                        HylandBoostMod.ApplyAllOptimizations();
-                        HylandBoostConfig.Save();
-                        _dirty = false;
-                    }
+                    if (_pendingAutoSave)
+                        FlushAutoSave();
 
                     if (_freedPlayerMouse && PlayerCamera.InstanceExists && UnitySafe.IsAlive(PlayerCamera.Instance))
                     {
@@ -231,18 +244,31 @@ namespace HylandBoost.UI
             GUILayout.Space(6f);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"<color=#90A4AE>Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Menu | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Preset (editable in MelonPreferences)</color>", _labelStyle);
+            string saveState = _pendingAutoSave
+                ? "<color=#FFD740>Auto-saving...</color>"
+                : (Time.realtimeSinceStartup < _savedFlashUntil
+                    ? "<color=#4ade80>Saved!</color>"
+                    : "<color=#90A4AE>Auto-save ON</color>");
+            GUILayout.Label(saveState, _labelStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Rescan Scene", _buttonStyle, GUILayout.Width(105f), GUILayout.Height(28f)))
+            if (GUILayout.Button("Rescan", _buttonStyle, GUILayout.Width(76f), GUILayout.Height(28f)))
             {
                 BatchingAndInstancingOptimizer.TriggerRescan();
                 HylandBoostMod.ApplyAllOptimizations();
             }
-            if (GUILayout.Button(_dirty ? "Apply & Save *" : "Apply & Save", _accentButtonStyle, GUILayout.Width(120f), GUILayout.Height(28f)))
+            if (GUILayout.Button("Reset Defaults", _buttonStyle, GUILayout.Width(115f), GUILayout.Height(28f)))
             {
+                _pendingAutoSave = false;
+                HylandBoostConfig.ResetToDefaults();
                 HylandBoostMod.ApplyAllOptimizations();
-                HylandBoostConfig.Save();
-                _dirty = false;
+                _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
+            }
+            if (GUILayout.Button("Revert to Vanilla", _accentButtonStyle, GUILayout.Width(130f), GUILayout.Height(28f)))
+            {
+                _pendingAutoSave = false;
+                HylandBoostConfig.ApplyPreset(HylandPreset.Vanilla);
+                HylandBoostMod.ApplyAllOptimizations();
+                _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
             }
             GUILayout.EndHorizontal();
 
@@ -255,9 +281,10 @@ namespace HylandBoost.UI
             bool active = string.Equals(HylandBoostConfig.ActivePreset.Value, preset.ToString(), StringComparison.OrdinalIgnoreCase);
             if (GUILayout.Button(label, active ? _accentButtonStyle : _buttonStyle, GUILayout.Height(24f)))
             {
+                _pendingAutoSave = false;
                 HylandBoostConfig.ApplyPreset(preset);
                 HylandBoostMod.ApplyAllOptimizations();
-                _dirty = false;
+                _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
             }
         }
 
@@ -514,7 +541,11 @@ namespace HylandBoost.UI
             if (GUILayout.Button(cur ? "ON" : "OFF", cur ? _accentButtonStyle : _buttonStyle, GUILayout.Width(76f), GUILayout.Height(22f)))
             {
                 entry.Value = !cur;
-                MarkCustomDirty();
+                bool keepPreset = entry == HylandBoostConfig.ModEnabled ||
+                                  entry == HylandBoostConfig.ShowPerformanceHud ||
+                                  entry == HylandBoostConfig.ShowDetailedHud ||
+                                  entry == HylandBoostConfig.EnableDebugLog;
+                ApplyAndAutoSaveImmediate(!keepPreset);
             }
             GUILayout.EndHorizontal();
             DrawNote(note);
@@ -532,7 +563,7 @@ namespace HylandBoost.UI
             if (Mathf.Abs(next - cur) > 0.005f)
             {
                 entry.Value = next;
-                MarkCustomDirty();
+                ScheduleDebouncedAutoSave();
             }
             DrawNote(note);
         }
@@ -548,7 +579,8 @@ namespace HylandBoost.UI
             {
                 int nextIdx = (idx + 1) % values.Length;
                 entry.Value = values[nextIdx];
-                MarkCustomDirty();
+                bool keepPreset = entry == HylandBoostConfig.VSyncMode || entry == HylandBoostConfig.TargetFps;
+                ApplyAndAutoSaveImmediate(!keepPreset);
             }
             GUILayout.EndHorizontal();
             DrawNote(note);
@@ -566,7 +598,7 @@ namespace HylandBoost.UI
             {
                 int nextIdx = (idx + 1) % values.Length;
                 entry.Value = values[nextIdx];
-                MarkCustomDirty();
+                ApplyAndAutoSaveImmediate(true);
             }
             GUILayout.EndHorizontal();
             DrawNote(note);
@@ -579,10 +611,18 @@ namespace HylandBoost.UI
             GUILayout.Space(4f);
         }
 
-        private static void MarkCustomDirty()
+        private static void ApplyAndAutoSaveImmediate(bool markCustom)
+        {
+            if (markCustom)
+                HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
+            FlushAutoSave();
+        }
+
+        private static void ScheduleDebouncedAutoSave()
         {
             HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
-            _dirty = true;
+            _pendingAutoSave = true;
+            _autoSaveDueTime = Time.realtimeSinceStartup + 0.35f;
         }
 
         private static void EnsureStyles()
