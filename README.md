@@ -9,7 +9,7 @@
 ![Game: Schedule I](https://img.shields.io/badge/Game-Schedule%20I%20(IL2CPP)-2fc4b2)
 ![Loader: MelonLoader](https://img.shields.io/badge/Loader-MelonLoader%200.7+-79e2b6)
 
-An open-source FPS and smoothness booster for **Schedule I** (named after Hyland Point), created by **J1gno**.
+An open-source FPS and smoothness booster for **Schedule I** (named after Hyland Point).
 
 **Hyland Boost** helps Schedule I run faster with fewer stutters on low-end PCs, laptops, and high-end gaming rigs alike — **without breaking other mods**, and **without ever touching your save files**.
 
