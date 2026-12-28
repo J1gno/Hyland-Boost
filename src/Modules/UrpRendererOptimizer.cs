@@ -16,6 +16,9 @@ namespace HylandBoost.Modules
     // Contributors: Add URP or post-processing overrides here (snapshot originals in EngineStateBackup).
     public static class UrpRendererOptimizer
     {
+        private static int? _gameVSync;
+        private static int? _gameTargetFps;
+
         public static int LastTunedUrpAssetCount { get; private set; }
         public static string ActiveRendererSummary { get; private set; } = "Initializing...";
 
@@ -96,7 +99,7 @@ namespace HylandBoost.Modules
             int count = 0;
             foreach (var urp in EnumerateUrpAssets())
             {
-                EngineStateBackup.CaptureUrpIfNeeded(urp);
+                var original = EngineStateBackup.CaptureUrpIfNeeded(urp);
                 count++;
 
                 urp.useSRPBatcher = HylandBoostConfig.ForceSrpBatcher.Value;
@@ -105,9 +108,13 @@ namespace HylandBoost.Modules
                 if (HylandBoostConfig.FastSrgbAndDiscardStore.Value)
                 {
                     urp.m_UseFastSRGBLinearConversion = true;
-                    urp.storeActionsOptimization = ModCompat.IsNvidiaGpu
-                        ? StoreActionsOptimization.Auto
-                        : StoreActionsOptimization.Discard;
+                    // Same on every GPU brand: Auto keeps buffers that the game's or a mod's extra render passes still need.
+                    urp.storeActionsOptimization = StoreActionsOptimization.Auto;
+                }
+                else
+                {
+                    urp.m_UseFastSRGBLinearConversion = original.UseFastSrgb;
+                    urp.storeActionsOptimization = original.StoreActions;
                 }
 
                 float scale = Mathf.Clamp(HylandBoostConfig.RenderScale.Value, 0.50f, 1.00f);
@@ -182,10 +189,37 @@ namespace HylandBoost.Modules
             QualitySettings.particleRaycastBudget = HylandBoostConfig.LodBias.Value < 0.65f ? 16 : 64;
 
             if (HylandBoostConfig.VSyncMode.Value >= 0)
+            {
+                _gameVSync ??= QualitySettings.vSyncCount;
                 QualitySettings.vSyncCount = Mathf.Clamp(HylandBoostConfig.VSyncMode.Value, 0, 2);
+            }
+            else
+            {
+                ReleaseVSync();
+            }
 
             if (HylandBoostConfig.TargetFps.Value >= 0)
+            {
+                _gameTargetFps ??= Application.targetFrameRate;
                 Application.targetFrameRate = HylandBoostConfig.TargetFps.Value == 0 ? -1 : HylandBoostConfig.TargetFps.Value;
+            }
+            else
+            {
+                ReleaseTargetFps();
+            }
+        }
+
+        // Only hand back what we overrode, so the player's own in-game VSync / FPS limit is never overwritten.
+        private static void ReleaseVSync()
+        {
+            if (_gameVSync is int vsync) QualitySettings.vSyncCount = vsync;
+            _gameVSync = null;
+        }
+
+        private static void ReleaseTargetFps()
+        {
+            if (_gameTargetFps is int fps) Application.targetFrameRate = fps;
+            _gameTargetFps = null;
         }
 
         public static void ApplyCameras()
@@ -198,6 +232,14 @@ namespace HylandBoost.Modules
                 var cam = cameras[i];
                 if (!ModCompat.IsPrimaryScreenCamera(cam)) continue;
 
+                bool hdr = cam.allowHDR, msaa = cam.allowMSAA, occlusion = cam.useOcclusionCulling;
+                EngineStateBackup.Remember(cam, "quality", () =>
+                {
+                    cam.allowHDR = hdr;
+                    cam.allowMSAA = msaa;
+                    cam.useOcclusionCulling = occlusion;
+                });
+
                 cam.allowHDR = HylandBoostConfig.AllowHdr.Value;
                 cam.allowMSAA = HylandBoostConfig.MsaaSamples.Value > 1;
                 cam.useOcclusionCulling = true;
@@ -205,10 +247,18 @@ namespace HylandBoost.Modules
                 var uac = cam.GetComponent<UniversalAdditionalCameraData>();
                 if (!UnitySafe.IsAlive(uac)) continue;
 
+                bool shadows = uac.renderShadows;
+                EngineStateBackup.Remember(uac, "shadows", () => uac.renderShadows = shadows);
                 uac.renderShadows = HylandBoostConfig.EnableMainShadows.Value || HylandBoostConfig.EnableAdditionalLightShadows.Value;
 
-                if (HylandBoostConfig.CameraAaMode.Value >= 0)
+                if (HylandBoostConfig.CameraAaMode.Value < 0)
                 {
+                    EngineStateBackup.Undo(uac, "aa");
+                }
+                else
+                {
+                    var aa = uac.antialiasing;
+                    EngineStateBackup.Remember(uac, "aa", () => uac.antialiasing = aa);
                     uac.antialiasing = HylandBoostConfig.CameraAaMode.Value switch
                     {
                         0 => AntialiasingMode.None,
@@ -221,17 +271,39 @@ namespace HylandBoost.Modules
             }
         }
 
+        private static void SetActive(VolumeComponent component, bool active)
+        {
+            if (!UnitySafe.IsAlive(component)) return;
+            bool original = component.active;
+            EngineStateBackup.Remember(component, "active", () => component.active = original);
+            component.active = active;
+        }
+
+        private static void SetActive(ScriptableRendererFeature feature, bool active)
+        {
+            if (!UnitySafe.IsAlive(feature)) return;
+            bool original = feature.isActive;
+            EngineStateBackup.Remember(feature, "active", () => feature.SetActive(original));
+            feature.SetActive(active);
+        }
+
         public static void ApplyPostProcessingAndFeatures()
         {
+            bool ssao = HylandBoostConfig.EnableSsao.Value;
             try
             {
                 if (Settings.InstanceExists && UnitySafe.IsAlive(Settings.Instance))
                 {
-                    if (UnitySafe.IsAlive(Settings.Instance.SSAO))
-                        Settings.Instance.SSAO.SetActive(HylandBoostConfig.EnableSsao.Value);
-
-                    if (UnitySafe.IsAlive(Settings.Instance.GodRays))
-                        Settings.Instance.GodRays.SetActive(HylandBoostConfig.EnableGodRays.Value);
+                    // 0.4.9 has a second AO effect: turn both off together, and never run both at once.
+                    var htrace = Settings.Instance.HTraceAO;
+                    if (UnitySafe.IsAlive(htrace))
+                    {
+                        if (!ssao) SetActive(htrace, false);
+                        else EngineStateBackup.Undo(htrace, "active");
+                        ssao = ssao && !htrace.isActive;
+                    }
+                    SetActive(Settings.Instance.SSAO, ssao);
+                    SetActive(Settings.Instance.GodRays, HylandBoostConfig.EnableGodRays.Value);
                 }
             }
             catch { }
@@ -246,23 +318,17 @@ namespace HylandBoost.Modules
                     bool bloomHasOverride = respectFx && HasActiveSmootherOverride(ppm.BloomController);
                     bool caHasOverride = respectFx && HasActiveSmootherOverride(ppm.ChromaticAberrationController);
 
-                    if (UnitySafe.IsAlive(ppm.beautifySettings))
-                        ppm.beautifySettings.active = HylandBoostConfig.EnableBeautify.Value;
+                    SetActive(ppm.beautifySettings, HylandBoostConfig.EnableBeautify.Value);
 
-                    if (UnitySafe.IsAlive(ppm.bloom))
-                        ppm.bloom.active = HylandBoostConfig.EnableBloom.Value || bloomHasOverride;
+                    SetActive(ppm.bloom, HylandBoostConfig.EnableBloom.Value || bloomHasOverride);
 
-                    if (UnitySafe.IsAlive(ppm.DoF))
-                        ppm.DoF.active = HylandBoostConfig.EnableDepthOfField.Value;
+                    SetActive(ppm.DoF, HylandBoostConfig.EnableDepthOfField.Value);
 
-                    if (UnitySafe.IsAlive(ppm.chromaticAberration))
-                        ppm.chromaticAberration.active = HylandBoostConfig.EnableChromaticAberration.Value || caHasOverride;
+                    SetActive(ppm.chromaticAberration, HylandBoostConfig.EnableChromaticAberration.Value || caHasOverride);
 
-                    if (UnitySafe.IsAlive(ppm.vig))
-                        ppm.vig.active = HylandBoostConfig.EnableVignette.Value;
+                    SetActive(ppm.vig, HylandBoostConfig.EnableVignette.Value);
 
-                    if (UnitySafe.IsAlive(ppm.GodRays))
-                        ppm.GodRays.active = HylandBoostConfig.EnableGodRays.Value;
+                    SetActive(ppm.GodRays, HylandBoostConfig.EnableGodRays.Value);
 
                     if (UnitySafe.IsAlive(ppm.rendererData) && ppm.rendererData.rendererFeatures != null)
                     {
@@ -275,11 +341,11 @@ namespace HylandBoost.Modules
                             if (n.IndexOf("SSAO", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                 n.IndexOf("AmbientOcclusion", StringComparison.OrdinalIgnoreCase) >= 0)
                             {
-                                feat.SetActive(HylandBoostConfig.EnableSsao.Value);
+                                SetActive(feat, ssao);
                             }
                             else if (n.IndexOf("GodRay", StringComparison.OrdinalIgnoreCase) >= 0)
                             {
-                                feat.SetActive(HylandBoostConfig.EnableGodRays.Value);
+                                SetActive(feat, HylandBoostConfig.EnableGodRays.Value);
                             }
                         }
                     }
@@ -292,6 +358,10 @@ namespace HylandBoost.Modules
         {
             try
             {
+                EngineStateBackup.UndoAll();
+                ReleaseVSync();
+                ReleaseTargetFps();
+
                 foreach (var urp in EnumerateUrpAssets())
                 {
                     if (!EngineStateBackup.UrpBackups.TryGetValue(urp.GetInstanceID(), out var snap))
@@ -335,8 +405,6 @@ namespace HylandBoost.Modules
                     QualitySettings.anisotropicFiltering = q.Anisotropic;
                     QualitySettings.realtimeReflectionProbes = q.RealtimeReflectionProbes;
                     QualitySettings.particleRaycastBudget = q.ParticleRaycastBudget;
-                    QualitySettings.vSyncCount = q.VSyncCount;
-                    Application.targetFrameRate = q.TargetFrameRate;
                     UnityGraphicsSettings.cameraRelativeLightCulling = q.CameraRelativeLightCulling;
                     UnityGraphicsSettings.cameraRelativeShadowCulling = q.CameraRelativeShadowCulling;
                 }

@@ -5,7 +5,7 @@
     <RootNamespace>HylandBoost</RootNamespace>
     <Product>Hyland Boost</Product>
     <Title>Hyland Boost</Title>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>J1gno</Authors>
     <Description>Open-source FPS and smoothness booster for Schedule I (IL2CPP / MelonLoader) by J1gno. Works on NVIDIA, AMD, and Intel PCs with zero save-file changes.</Description>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
@@ -14,11 +14,15 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DebugType>embedded</DebugType>
+    <!-- Keep the build machine's folders out of the DLL and out of players' error logs. -->
+    <PathMap>$(MSBuildProjectDirectory)=HylandBoost</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
     <Optimize>true</Optimize>
     <ScheduleIGameDir Condition="'$(ScheduleIGameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Schedule I</ScheduleIGameDir>
     <MelonNet6Dir>$(ScheduleIGameDir)\MelonLoader\net6</MelonNet6Dir>
     <Il2CppDir>$(ScheduleIGameDir)\MelonLoader\Il2CppAssemblies</Il2CppDir>
     <AutoDeployToMods Condition="'$(AutoDeployToMods)' == ''">true</AutoDeployToMods>
+    <DefaultItemExcludes>$(DefaultItemExcludes);ModManagerPlus API/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -119,6 +123,12 @@
       <HintPath>$(Il2CppDir)\Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Icon in ModManagerPlus's mod list. Only a label: nothing is needed when ModManagerPlus is missing. -->
+    <EmbeddedResource Include="assets\icon.png" LogicalName="HylandBoost.icon.png" />
+    <AssemblyMetadata Include="MMP.Icon" Value="HylandBoost.icon.png" />
   </ItemGroup>
 
   <Target Name="DeployMod" AfterTargets="Build" Condition="'$(AutoDeployToMods)' == 'true' And Exists('$(ScheduleIGameDir)\Mods')">

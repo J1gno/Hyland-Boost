@@ -149,7 +149,7 @@ namespace HylandBoost.Profiling
         {
             var sb = new StringBuilder();
             sb.AppendLine("======================================================================");
-            sb.AppendLine($" HYLAND BOOST v1.0.0 - DEBUG PERFORMANCE PROFILE ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
+            sb.AppendLine($" HYLAND BOOST v{HylandBoostMod.Version} - DEBUG PERFORMANCE PROFILE ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
             sb.AppendLine("======================================================================");
             sb.AppendLine($"OS:          {SystemInfo.operatingSystem}");
             sb.AppendLine($"CPU:         {SystemInfo.processorType} ({SystemInfo.processorCount} logical cores @ {SystemInfo.processorFrequency} MHz)");

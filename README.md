@@ -21,14 +21,14 @@ An open-source FPS and smoothness booster for **Schedule I** (named after Hyland
 * **Cleaner Visuals Out of the Box:** Turns off blurry **Depth of Field** by default and trims heavy invisible/distant effects (like tiny clutter shadows, off-screen NPC animations, and far-away light beams) instead of ruining your textures or lighting.
 * **Simple 1-Click Presets:** Pick from **Vanilla**, **Quality+**, **Balanced**, **Max FPS**, or **Potato (Clean)** anytime in-game — no technical knowledge needed!
 * **Native Schedule I 0.4.8 Localizations (All 8 Languages):** Automatically follows Schedule I's in-game language in real time across **English**, **Deutsch**, **Español**, **Français**, **Italiano**, **日本語**, **Português (Brasil)**, and **简体中文** — including dynamic CJK OS font rendering for Japanese & Simplified Chinese and an optional manual language override.
-* **Built-In Menu + ModManagerPlus Support:** Press **`F9`** in-game for the Hyland Boost settings menu, or edit everything directly inside **ModManagerPlus** (`Insert`) or **Mod Manager - Phone App**.
-* **Zero Background Bloat:** No unnecessary background telemetry or logging. Optional troubleshooting logs are **OFF by default** and only run if you turn them on.
+* **Built-In Menu + ModManagerPlus Support:** Press **`F9`** in-game for the Hyland Boost settings menu, or edit everything directly inside **ModManagerPlus** (`Insert`) or **Mod Manager - Phone App**. Both are optional: Hyland Boost needs neither.
+* **Zero Background Bloat:** No telemetry: Hyland Boost has no network code and never sends anything. Optional troubleshooting logs are **OFF by default** and only run if you turn them on.
 
 ---
 
 ## Installation
 1. Install [MelonLoader](https://melonwiki.xyz/) into your **Schedule I** folder (`C:\Program Files (x86)\Steam\steamapps\common\Schedule I`) and launch the game once.
-2. Download `HylandBoost-v1.0.0.zip` and extract the `Mods` folder into your game root directory (next to `Schedule I.exe`).
+2. Download `HylandBoost-v1.0.1.zip` and extract the `Mods` folder into your game root directory (next to `Schedule I.exe`).
 3. Launch the game — **no S1API or extra mods required!**
 
 ## Controls
@@ -46,7 +46,7 @@ All hotkeys can be changed or disabled (`None`) in **ModManagerPlus** or `UserDa
 ## Safe to Remove Mid-Save & Mod-Friendly
 * **100% Safe to Remove Anytime:** Hyland Boost never writes anything to your save files. Delete `HylandBoost.dll` from your `Mods` folder and your save loads back to 100% vanilla.
 * **Multiplayer Friendly:** Client-side only — your friends don't need it installed for co-op, and dedicated servers are safely ignored.
-* **Plays Nice with Other Mods:** Built to work alongside **ModManagerPlus**, **Mod Manager - Phone App**, **S1API**, **Blue Sky Mod**, **NoMoreTrash**, **RTSSOverlayFix**, and custom content/camera/UI mods. *(Just don't run two different FPS-booster mods at the same time.)*
+* **Plays Nice with Other Mods:** Built to work alongside **ModManagerPlus**, **Mod Manager - Phone App**, **S1API**, **Blue Sky Mod**, **NoMoreTrash**, **RTSSOverlayFix**, and custom content/camera/UI mods. *(Just don't run two mods that change graphics settings at the same time, such as **Schedule Optimizer** or **Bars Graphics**. Schedule Optimizer also uses `F9` and `F10`.)*
 
 ---
 
@@ -54,7 +54,7 @@ All hotkeys can be changed or disabled (`None`) in **ModManagerPlus** or `UserDa
 I am only **one person** and I cannot possibly test Hyland Boost on every combination of PC hardware, laptops, NVIDIA/AMD/Intel graphics cards, and mod lists by myself.
 
 **Contributions, testing, and feedback on GitHub are highly encouraged!**
-* **Found a bug, visual glitch, or stutter on your PC?** Enable **Troubleshooting Debug Log** in `F9 → Profiler` (or ModManagerPlus → `CPU & Debug`), click **Dump Troubleshooting Profile Now**, and open a GitHub Issue with your `UserData\HylandBoost\debug.log` and `MelonLoader\Latest.log`.
+* **Found a bug, visual glitch, or stutter on your PC?** Enable **Troubleshooting Debug Log** in `F9 → Profiler` (or ModManagerPlus → `CPU & Debug`), click **Dump Troubleshooting Profile Now**, and open a GitHub Issue with your `UserData\HylandBoost\debug.log` and `MelonLoader\Latest.log`. These files list your PC specs and mods, and may contain folder paths with your Windows user name, so check them before posting.
 * **Know C# / Unity?** Pull requests for new optimizations, hardware fixes, or compatibility improvements are always welcome!
 
 ---

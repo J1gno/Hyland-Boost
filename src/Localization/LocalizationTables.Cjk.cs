@@ -61,7 +61,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "最軽量 (クリーン)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.0 by J1gno",
+            ["ui.subtitle"] = "v1.0.1 by J1gno",
             ["ui.autosaving"] = "自動保存中...",
             ["ui.saved"] = "保存しました！",
             ["ui.autosave_on"] = "自動保存 オン",
@@ -131,7 +131,7 @@ namespace HylandBoost.Localization
             ["opt.dyn_batching.label"] = "URP 動的バッチングを有効化",
             ["opt.dyn_batching.note"] = "小さな動くオブジェクトのドローコールを統合しCPU負荷を下げます。（安全・小〜中FPS効果）",
             ["opt.fast_srgb.label"] = "高速 sRGB とレンダーストア最適化",
-            ["opt.fast_srgb.note"] = "色計算とGPU別バッファ処理を最適化します（NVIDIAはAuto、AMDはDiscard）。（安全・小FPS効果）",
+            ["opt.fast_srgb.note"] = "色計算を高速化し、バッファを自動で処理します。NVIDIA・AMD・Intelで同じ動作です。（安全・小FPS効果）",
             ["opt.msaa.label"] = "MSAA サンプル数",
             ["opt.msaa.note"] = "ハードウェア輪郭補正。GPU負荷が非常に重いためオフ推奨（下のFXAA/SMAA/TAAを使用）。（安全・オフで高FPS効果）",
             ["opt.camera_aa.label"] = "カメラ アンチエイリアス",
@@ -324,6 +324,14 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "セーブ安全性",
             ["mmp.debug_note"] = "既定ではオフ（バックグラウンドI/Oなし）。問題報告用の debug.log を採取する時のみオンにしてください。",
             ["mmp.changelog"] =
+                "v1.0.1\n" +
+                "- Schedule I 0.4.9 に対応。\n" +
+                "- 英語をはじめ多くの言語でFPS表示とメニューが動作しなくなるエラーを修正。\n" +
+                "- バニラおよびオフにした設定で元のグラフィックが完全に復元されない問題を修正。\n" +
+                "- ModManagerPlusのページが表示されるようになりました（リセットと全サブページ付き）。\n" +
+                "- セーブのオブジェクトやNPCも、ロード完了後に最適化されるようになりました。\n" +
+                "- 他のMODとの互換性を改善：他のMODが設定を保存しても再適用せず、画面外で止まるのはNPCのアニメーションだけになりました。\n" +
+                "\n" +
                 "v1.0.0 (GPL-3.0)\n" +
                 "- Schedule I 0.4.8 の全8ネイティブ言語（英語・独・西・仏・伊・日・葡(伯)・簡体字中国語）にリアルタイム対応、CJKフォント描画をサポート。\n" +
                 "- NVIDIA / AMD / Intel 全GPU対応のURP SRP Batcher & FSR 1.0最適化。\n" +
@@ -389,7 +397,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "极简流畅 (清晰)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.0 作者 J1gno",
+            ["ui.subtitle"] = "v1.0.1 作者 J1gno",
             ["ui.autosaving"] = "自动保存中...",
             ["ui.saved"] = "已保存！",
             ["ui.autosave_on"] = "自动保存已开",
@@ -459,7 +467,7 @@ namespace HylandBoost.Localization
             ["opt.dyn_batching.label"] = "启用 URP 动态合批",
             ["opt.dyn_batching.note"] = "将小型移动物体合并为更少的绘制调用，减轻 CPU 负担。（安全 • 小至中等提升）",
             ["opt.fast_srgb.label"] = "快速 sRGB 与渲染缓冲优化",
-            ["opt.fast_srgb.note"] = "使用更快的色彩计算及按显卡厂商安全的缓冲策略（NVIDIA用Auto，AMD用Discard）。（安全 • 小幅提升）",
+            ["opt.fast_srgb.note"] = "使用更快的色彩计算和自动缓冲处理，在 NVIDIA、AMD 和 Intel 上效果一致。（安全 • 小幅提升）",
             ["opt.msaa.label"] = "MSAA 抗锯齿倍率",
             ["opt.msaa.note"] = "硬件多重采样极其消耗显卡，建议关闭并改用下方的 FXAA/SMAA/TAA 以获得更高帧率。（安全 • 关闭提升极大）",
             ["opt.camera_aa.label"] = "相机抗锯齿模式",
@@ -652,6 +660,14 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "存档安全性",
             ["mmp.debug_note"] = "默认关闭（无后台磁盘读写）。仅在需要收集 UserData/HylandBoost/debug.log 排查问题时开启。",
             ["mmp.changelog"] =
+                "v1.0.1\n" +
+                "- 适配 Schedule I 0.4.9。\n" +
+                "- 修复了在英语等多数语言下 FPS 显示和菜单无法使用的错误。\n" +
+                "- 修复了恢复原版或关闭选项后画面未完全还原的问题。\n" +
+                "- ModManagerPlus 页面现已正常显示，支持重置并包含所有子页面。\n" +
+                "- 存档中的物体和 NPC 现在也会在加载完成后得到优化。\n" +
+                "- 改进与其他模组的兼容性：其他模组保存设置时不再重新应用，且只暂停屏幕外的 NPC 动画。\n" +
+                "\n" +
                 "v1.0.0 (GPL-3.0)\n" +
                 "- 原生支持 Schedule I 0.4.8 全部 8 种官方语言（英、德、西、法、意、日、葡(巴西)、简体中文），支持实时同步与中日文字体渲染。\n" +
                 "- 跨厂商显卡优化（NVIDIA、AMD、Intel），支持 URP SRP Batcher 与 FSR 1.0 超分。\n" +

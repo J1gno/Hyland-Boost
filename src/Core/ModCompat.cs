@@ -6,7 +6,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace HylandBoost.Core
 {
-    // Contributors: Add GPU vendor quirks, mod-exclusion filters, or instancing-safe shaders here.
+    // Contributors: Add mod-exclusion filters, or instancing-safe shaders here.
     public static class ModCompat
     {
         private static readonly HashSet<int> _excludedInstanceIds = new();
@@ -21,41 +21,22 @@ namespace HylandBoost.Core
         public static string DetectedCompetingOptimizer { get; private set; } = string.Empty;
         public static string DetectedModsSummary { get; private set; } = "None";
 
-        public static bool IsNvidiaGpu { get; private set; }
-        public static bool IsAmdGpu { get; private set; }
-        public static bool IsIntelGpu { get; private set; }
         public static string GpuVendorName { get; private set; } = "Unknown";
         public static int GpuVramMb { get; private set; }
+
+        // Other mods that write the same URP / quality settings, compared without spaces.
+        private static readonly string[] CompetingOptimizers =
+        {
+            "FPSBoost", "LiteOptimizer", "ScheduleOptimizer", "BarsGraphics",
+            "GraphicsMOD", "GraphicsControl", "AdvancedGraphics", "LocalPerformance"
+        };
 
         public static void DetectHardware()
         {
             try
             {
-                int vid = SystemInfo.graphicsDeviceVendorID;
-                string vendor = SystemInfo.graphicsDeviceVendor ?? string.Empty;
-                string name = SystemInfo.graphicsDeviceName ?? string.Empty;
                 GpuVramMb = SystemInfo.graphicsMemorySize;
-
-                IsNvidiaGpu = vid == 0x10DE ||
-                              vendor.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("GeForce", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("GTX", StringComparison.OrdinalIgnoreCase) >= 0;
-
-                IsAmdGpu = !IsNvidiaGpu && (vid == 0x1002 ||
-                           vendor.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                           vendor.IndexOf("ATI", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                           name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0);
-
-                IsIntelGpu = !IsNvidiaGpu && !IsAmdGpu && (vid == 0x8086 ||
-                             vendor.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                             name.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0);
-
-                GpuVendorName = IsNvidiaGpu ? "NVIDIA"
-                              : IsAmdGpu ? "AMD"
-                              : IsIntelGpu ? "Intel"
-                              : (string.IsNullOrEmpty(vendor) ? "Other" : vendor);
+                GpuVendorName = GpuVendor.Identify(SystemInfo.graphicsDeviceVendorID, SystemInfo.graphicsDeviceVendor, SystemInfo.graphicsDeviceName);
             }
             catch
             {
@@ -129,12 +110,7 @@ namespace HylandBoost.Core
                         DetectedNoMoreTrash = true;
                         found.Add("NoMoreTrash");
                     }
-                    else if (!name.Equals("HylandBoost", StringComparison.OrdinalIgnoreCase) &&
-                             !name.Equals("Hyland Boost", StringComparison.OrdinalIgnoreCase) &&
-                             (name.IndexOf("FPS Boost", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("FPSBoost", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("Lite Optimizer", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              name.IndexOf("LiteOptimizer", StringComparison.OrdinalIgnoreCase) >= 0))
+                    else if (IsCompetingOptimizer($"{name} {melon.MelonAssembly?.Assembly?.GetName().Name}"))
                     {
                         DetectedCompetingOptimizer = name;
                     }
@@ -148,6 +124,14 @@ namespace HylandBoost.Core
             {
                 MelonLogger.Warning($"Compat: Detected another URP/FPS optimizer mod ('{DetectedCompetingOptimizer}'). Use only one graphics/URP optimizer at a time to avoid conflicting settings.");
             }
+        }
+
+        private static bool IsCompetingOptimizer(string names)
+        {
+            names = names.Replace(" ", string.Empty);
+            foreach (string id in CompetingOptimizers)
+                if (names.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
         }
 
         public static bool IsExcluded(Component comp)

@@ -1,3 +1,4 @@
+using System.Linq;
 using MelonLoader;
 using UnityEngine;
 
@@ -104,7 +105,7 @@ namespace HylandBoost.Config
             LanguageOverride = _general.CreateEntry("LanguageOverride", "Auto", "Language (Auto = Follow Schedule I 0.4.8 Native Language, or en/de/es/fr/it/ja/pt-BR/zh-Hans)");
             ActivePreset = _general.CreateEntry("ActivePreset", nameof(HylandPreset.Balanced), "Active Preset");
             ShowPerformanceHud = _general.CreateEntry("ShowPerformanceHud", true, "Show Live Performance HUD");
-            ShowDetailedHud = _general.CreateEntry("ShowDetailedHud", false, "Show Detailed Telemetry in HUD");
+            ShowDetailedHud = _general.CreateEntry("ShowDetailedHud", false, "Show Detailed Stats in HUD");
             EnableDebugLog = _general.CreateEntry("EnableDebugLog", false, "Write Optional Debug Profile to UserData/HylandBoost/debug.log (Off by Default)");
             MenuHotkey = _general.CreateEntry("MenuHotkey", "F9", "Hyland Boost Menu Hotkey (e.g. F9, F7, None)");
             HudHotkey = _general.CreateEntry("HudHotkey", "F8", "Performance HUD Hotkey (e.g. F8, F6, None)");
@@ -139,7 +140,7 @@ namespace HylandBoost.Config
             EnableBeautify = _renderer.CreateEntry("EnableBeautify", true, "Enable Beautify Post-Processing");
             EnableBloom = _renderer.CreateEntry("EnableBloom", true, "Enable Bloom");
             EnableDepthOfField = _renderer.CreateEntry("EnableDepthOfField", false, "Enable Depth of Field (Off by Default)");
-            EnableChromaticAberration = _renderer.CreateEntry("EnableChromaticAberration", true, "Enable Chromatic Aberration");
+            EnableChromaticAberration = _renderer.CreateEntry("EnableChromaticAberration", false, "Enable Chromatic Aberration");
             EnableVignette = _renderer.CreateEntry("EnableVignette", true, "Enable Vignette");
 
             _shadows = MelonPreferences.CreateCategory("HylandBoost_Shadows", "Hyland Boost - Shadows & Lighting");
@@ -197,6 +198,7 @@ namespace HylandBoost.Config
                     FastSrgbAndDiscardStore.Value = true;
                     RenderScale.Value = 1.0f;
                     UseFsrUpscaling.Value = true;
+                    FsrSharpness.Value = 0.75f;
                     MsaaSamples.Value = 2;
                     CameraAaMode.Value = 2; // SMAA
                     AllowHdr.Value = true;
@@ -260,6 +262,7 @@ namespace HylandBoost.Config
                     FastSrgbAndDiscardStore.Value = true;
                     RenderScale.Value = 1.0f;
                     UseFsrUpscaling.Value = true;
+                    FsrSharpness.Value = 0.75f;
                     MsaaSamples.Value = 1;
                     CameraAaMode.Value = 1; // FXAA
                     AllowHdr.Value = true;
@@ -462,6 +465,29 @@ namespace HylandBoost.Config
             RespectGameplayAndModPostFx.Value = true;
             StrictSafeShaderInstancing.Value = true;
             ApplyPreset(HylandPreset.Balanced);
+        }
+
+        private static string _appliedValues;
+        private static string _appliedPreset;
+
+        private static string CurrentValues() => string.Join("|",
+            new[] { _general, _renderer, _shadows, _culling, _cpu }.SelectMany(c => c.Entries).Select(e => e.BoxedValue));
+
+        public static bool ChangedSinceApplied => CurrentValues() != _appliedValues;
+
+        public static void MarkApplied()
+        {
+            _appliedValues = CurrentValues();
+            _appliedPreset = ActivePreset.Value;
+        }
+
+        // Another settings menu only writes the preset's name; load its values too.
+        public static void ApplyExternallyChosenPreset()
+        {
+            if (_appliedPreset != null && ActivePreset.Value != _appliedPreset &&
+                System.Enum.TryParse<HylandPreset>(ActivePreset.Value, true, out var preset) &&
+                System.Enum.IsDefined(preset) && preset != HylandPreset.Custom)
+                ApplyPreset(preset);
         }
 
         public static bool IsSavingInternally { get; private set; }

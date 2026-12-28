@@ -36,7 +36,7 @@ namespace HylandBoost.Core
         private static object _toneWarn;
         private static object _healthOk;
         private static object _healthDegraded;
-        private static object _healthOff;
+        private static object _healthUnknown;
         private static object _layoutList;
         private static object _layoutTwoCol;
         private static object _layoutTiles;
@@ -46,6 +46,7 @@ namespace HylandBoost.Core
         private static bool _mmpLangSubscribed;
         private static Action<string> _mmpLangHandler;
         private static bool _isRefreshing;
+        private static bool _refreshPending;
 
         private static readonly string[] PresetOptions = { "Custom", "Vanilla", "QualityPlus", "Balanced", "MaxFps", "Potato" };
 
@@ -116,13 +117,14 @@ namespace HylandBoost.Core
                 _toneWarn = ParseEnum(_tTone, "Warn", 2);
                 _healthOk = ParseEnum(_tHealth, "Ok", 1);
                 _healthDegraded = ParseEnum(_tHealth, "Degraded", 2);
-                _healthOff = ParseEnum(_tHealth, "Off", 3);
+                _healthUnknown = ParseEnum(_tHealth, "Unknown", 0);
                 _layoutList = ParseEnum(_tLayout, "List", 0);
                 _layoutTwoCol = ParseEnum(_tLayout, "TwoColumns", 1);
                 _layoutTiles = ParseEnum(_tLayout, "Tiles", 3);
                 _pageTabs = ParseEnum(_tPageLayout, "Tabs", 1);
 
-                object info = Activator.CreateInstance(tInfo, "hyland_boost", "Hyland Boost");
+                // The id needs a dot and must never change: ModManagerPlus stores player data under it.
+                object info = Activator.CreateInstance(tInfo, "j1gno.hylandboost", "Hyland Boost");
                 SetProp(info, "DisplayNameDe", "Hyland Boost");
                 SetProp(info, "DescriptionEn", L1("mmp.description"));
                 SetProp(info, "DescriptionDe", L2("mmp.description"));
@@ -141,9 +143,12 @@ namespace HylandBoost.Core
                 var registerMethod = _tMmp.GetMethod("Register", BindingFlags.Public | BindingFlags.Static);
                 _mmpMod = registerMethod?.Invoke(null, new[] { info });
                 if (_mmpMod == null)
+                {
+                    MelonLogger.Warning("ModManagerPlus refused the Hyland Boost page; its settings are still listed as plain preferences.");
                     return;
+                }
 
-                Invoke(_mmpMod, "SetVersionInfo", "1.0.0");
+                Invoke(_mmpMod, "SetVersionInfo", HylandBoostMod.Version);
 
                 RegisterFeatures();
                 RegisterActions();
@@ -189,7 +194,15 @@ namespace HylandBoost.Core
 
         private static void OnAnyLanguageChanged(string _)
         {
-            if (!IsRegistered || _isRefreshing) return;
+            if (IsRegistered && !_isRefreshing) _refreshPending = true;
+        }
+
+        // Rebuilding waits a frame: the language can change from inside a setter of the page being replaced.
+        public static void Tick()
+        {
+            if (!_refreshPending) return;
+            _refreshPending = false;
+            if (!IsRegistered) return;
             try
             {
                 _isRefreshing = true;
@@ -271,8 +284,8 @@ namespace HylandBoost.Core
                 else
                 {
                     Invoke(_mmpMod, "SetStatus", _toneWarn, L1("mmp.status_paused"), L2("mmp.status_paused"));
-                    ReportFeature(_featUrp, _healthOff, L1("mmp.feat_urp_off"), L2("mmp.feat_urp_off"));
-                    ReportFeature(_featCulling, _healthOff, L1("mmp.feat_culling_off"), L2("mmp.feat_culling_off"));
+                    ReportFeature(_featUrp, _healthUnknown, L1("mmp.feat_urp_off"), L2("mmp.feat_urp_off"));
+                    ReportFeature(_featCulling, _healthUnknown, L1("mmp.feat_culling_off"), L2("mmp.feat_culling_off"));
                 }
 
                 ReportFeature(_featHarmony,
@@ -281,7 +294,7 @@ namespace HylandBoost.Core
                     CpuAndMemoryOptimizer.HarmonyPatched ? L2("mmp.feat_harmony_on") : L2("mmp.feat_harmony_off"));
 
                 ReportFeature(_featDebug,
-                    HylandBoostConfig.EnableDebugLog.Value ? _healthOk : _healthOff,
+                    HylandBoostConfig.EnableDebugLog.Value ? _healthOk : _healthUnknown,
                     HylandBoostConfig.EnableDebugLog.Value
                         ? F1("mmp.feat_debug_on", DebugProfilerLogger.SnapshotCount)
                         : L1("mmp.feat_debug_off"),
@@ -346,7 +359,8 @@ namespace HylandBoost.Core
             string[] presetLabels2 = PresetOptions.Select(p => HylandLocalization.GetPresetLabelLong(p,
                 HylandLocalization.IsAutoOverride(HylandBoostConfig.LanguageOverride?.Value) ? "de" : HylandLocalization.CurrentCode)).ToArray();
 
-            object pOverview = Invoke(_mmpMod, "AddPage", "overview", L1("mmp.page_overview"), L2("mmp.page_overview"));
+            // The main page opens when the mod is clicked; the other pages are only reachable through its links.
+            object pOverview = _mmpMod.GetType().GetProperty("MainPage")?.GetValue(_mmpMod);
             Invoke(pOverview, "Layout", _pageTabs);
 
             object sPreset = Invoke(pOverview, "AddSection", "presets", L1("mmp.sec_presets"), L2("mmp.sec_presets"));
@@ -367,7 +381,7 @@ namespace HylandBoost.Core
                         Notify(_toneOk, F1("mmp.notify_preset", presetLabels1[idx]), F2("mmp.notify_preset", presetLabels2[idx]));
                     }
                 },
-                presetLabels1, presetLabels2, "mmp.preset_hint");
+                presetLabels1, presetLabels2, "mmp.preset_hint", Array.IndexOf(PresetOptions, HylandBoostConfig.ActivePreset.DefaultValue));
             Invoke(presetDrop, "Wide");
 
             string[] langVals = HylandLocalization.ConfigLanguageValues;
@@ -391,7 +405,7 @@ namespace HylandBoost.Core
                     HylandBoostConfig.Save();
                     HylandLocalization.OnConfigOverrideChanged();
                 },
-                langLabels1, langLabels2, "lang.note");
+                langLabels1, langLabels2, "lang.note", 0);
 
             AddToggle(sPreset, "mod_enabled", "opt.mod_enabled.label", HylandBoostConfig.ModEnabled, "opt.mod_enabled.note");
             AddToggle(sPreset, "show_hud", "opt.show_hud.label", HylandBoostConfig.ShowPerformanceHud, "opt.show_hud.note", HylandBoostConfig.HudHotkey.Value);
@@ -515,7 +529,7 @@ namespace HylandBoost.Core
             AddToggle(sCpu, "inc_gc", "opt.inc_gc.label", HylandBoostConfig.OptimizeIncrementalGc, "opt.inc_gc.note");
             AddSlider(sCpu, "inc_gc_ms", "opt.inc_gc_ms.label", HylandBoostConfig.IncrementalGcTimeSliceMs, 0.5, 4.0, 0.5, "opt.inc_gc_ms.note");
             AddIntChoice(sCpu, "upload_slice", "opt.upload_slice.label", HylandBoostConfig.AsyncUploadTimeSliceMs,
-                new[] { 2, 4, 6, 8 }, new[] { "2 ms", "4 ms", "6 ms", "8 ms" }, new[] { "2 ms", "4 ms", "6 ms", "8 ms" }, "opt.upload_slice.note");
+                new[] { 2, 3, 4, 6, 8 }, new[] { "2 ms", "3 ms", "4 ms", "6 ms", "8 ms" }, new[] { "2 ms", "3 ms", "4 ms", "6 ms", "8 ms" }, "opt.upload_slice.note");
             AddIntChoice(sCpu, "upload_buf", "opt.upload_buf.label", HylandBoostConfig.AsyncUploadBufferMb,
                 new[] { 4, 8, 16, 32 }, new[] { "4 MB", "8 MB", "16 MB", "32 MB" }, new[] { "4 MB", "8 MB", "16 MB", "32 MB" }, "opt.upload_buf.note");
 
@@ -546,6 +560,10 @@ namespace HylandBoost.Core
                 Notify(_toneInfo, L1("mmp.notify_dump"), L2("mmp.notify_dump"));
             }));
             Invoke(btnDump, "EnabledIf", (Func<bool>)(() => HylandBoostConfig.EnableDebugLog.Value));
+
+            Invoke(sPreset, "PageLink", "link_quality", pQuality);
+            Invoke(sPreset, "PageLink", "link_shadows_culling", pShadCull);
+            Invoke(sPreset, "PageLink", "link_cpu_debug", pCpu);
         }
 
         private static object AddToggle(object section, string id, string labelKey, MelonPreferences_Entry<bool> entry, string hintKey, params object[] labelArgs)
@@ -562,10 +580,10 @@ namespace HylandBoost.Core
                     if (entry != HylandBoostConfig.ModEnabled && entry != HylandBoostConfig.ShowPerformanceHud &&
                         entry != HylandBoostConfig.ShowDetailedHud && entry != HylandBoostConfig.EnableDebugLog)
                         HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
-                    HylandBoostConfig.Save();
-                    HylandBoostMod.ApplyAllOptimizations();
+                    HylandBoostUI.QueueApplyAndSave();
                 }));
             Invoke(el, "Applies", _appliesLive);
+            Invoke(el, "Default", entry.DefaultValue);
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
@@ -573,26 +591,27 @@ namespace HylandBoost.Core
         private static object AddSlider(object section, string id, string labelKey, MelonPreferences_Entry<float> entry, double min, double max, double step, string hintKey)
         {
             object el = Invoke(section, "Slider", id, L1(labelKey), L2(labelKey),
-                (Func<double>)(() => entry.Value),
+                (Func<double>)(() => Math.Round(entry.Value, 3)),
                 (Action<double>)(val =>
                 {
                     float f = (float)val;
                     if (Mathf.Abs(entry.Value - f) < 0.001f) return;
                     entry.Value = f;
                     HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
-                    HylandBoostConfig.Save();
-                    HylandBoostMod.ApplyAllOptimizations();
+                    HylandBoostUI.QueueApplyAndSave();
                 }),
                 min, max, step);
             Invoke(el, "Applies", _appliesLive);
+            Invoke(el, "Default", Math.Round(entry.DefaultValue, 3));
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
 
-        private static object AddChoice(object section, string id, string labelKey, Func<int> get, Action<int> set, string[] opts1, string[] opts2, string hintKey)
+        private static object AddChoice(object section, string id, string labelKey, Func<int> get, Action<int> set, string[] opts1, string[] opts2, string hintKey, int defaultIndex)
         {
             object el = Invoke(section, "Choice", id, L1(labelKey), L2(labelKey), get, set, opts1, opts2);
             Invoke(el, "Applies", _appliesLive);
+            Invoke(el, "Default", Math.Max(0, defaultIndex));
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
@@ -617,10 +636,9 @@ namespace HylandBoost.Core
                     entry.Value = values[idx];
                     if (entry != HylandBoostConfig.VSyncMode && entry != HylandBoostConfig.TargetFps)
                         HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
-                    HylandBoostConfig.Save();
-                    HylandBoostMod.ApplyAllOptimizations();
+                    HylandBoostUI.QueueApplyAndSave();
                 },
-                labels1, labels2, hintKey);
+                labels1, labels2, hintKey, Array.IndexOf(values, entry.DefaultValue));
         }
 
         private static object AddFloatChoice(object section, string id, string labelKey, MelonPreferences_Entry<float> entry, float[] values, string[] labels1, string[] labels2, string hintKey)
@@ -638,10 +656,9 @@ namespace HylandBoost.Core
                     if (Mathf.Abs(entry.Value - values[idx]) < 0.01f) return;
                     entry.Value = values[idx];
                     HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
-                    HylandBoostConfig.Save();
-                    HylandBoostMod.ApplyAllOptimizations();
+                    HylandBoostUI.QueueApplyAndSave();
                 },
-                labels1, labels2, hintKey);
+                labels1, labels2, hintKey, Array.IndexOf(values, entry.DefaultValue));
         }
 
         private static object AddKey(object section, string id, string labelKey, MelonPreferences_Entry<string> entry, string hintKey)
@@ -654,8 +671,10 @@ namespace HylandBoost.Core
                     if (string.Equals(entry.Value, clean, StringComparison.OrdinalIgnoreCase)) return;
                     entry.Value = clean;
                     HylandBoostConfig.Save();
+                    HylandBoostMod.RefreshHotkeyCache();
                 }));
             Invoke(el, "Applies", _appliesLive);
+            Invoke(el, "Default", entry.DefaultValue);
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
@@ -709,7 +728,12 @@ namespace HylandBoost.Core
                 return true;
             });
 
-            return chosen?.Invoke(target, args);
+            if (chosen == null)
+            {
+                MelonLogger.Warning($"ModManagerPlus API has no matching {target.GetType().Name}.{methodName}.");
+                return null;
+            }
+            return chosen.Invoke(target, args);
         }
     }
 }

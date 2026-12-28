@@ -61,7 +61,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Patata (Pulito)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.0 di J1gno",
+            ["ui.subtitle"] = "v1.0.1 di J1gno",
             ["ui.autosaving"] = "Salvataggio...",
             ["ui.saved"] = "Salvato!",
             ["ui.autosave_on"] = "Salvataggio auto SÌ",
@@ -88,7 +88,7 @@ namespace HylandBoost.Localization
             // Sections
             ["sec.master_controls"] = "Controlli principali",
             ["sec.frame_pacing"] = "Frame pacing e schermo",
-            ["sec.upscaling"] = "Upscaling spaziale (FSR 1.0 - Funziona su NVIDIA, AMD e Intel)",
+            ["sec.upscaling"] = "Upscaling spaziale (FSR 1.0 - NVIDIA, AMD e Intel)",
             ["sec.urp_batching"] = "Pipeline URP e batching",
             ["sec.geo_tex_anim"] = "Geometria, texture e animazione",
             ["sec.postfx"] = "Post-processing ed effetti renderer",
@@ -110,7 +110,7 @@ namespace HylandBoost.Localization
             ["opt.mod_enabled.note"] = "Attiva o disattiva tutte le ottimizzazioni. Disattivandolo ripristina subito le impostazioni Vanilla. (Sicuro)",
             ["opt.show_hud.label"] = "Mostra HUD prestazioni ({0})",
             ["opt.show_hud.note"] = "Mostra un piccolo contatore FPS e frametime in alto a sinistra. Spento ha costo zero. (Sicuro • Nessun aumento FPS)",
-            ["opt.detailed_hud.label"] = "Mostra telemetria dettagliata nell'HUD (Shift+{0})",
+            ["opt.detailed_hud.label"] = "Mostra dati dettagliati nell'HUD (Shift+{0})",
             ["opt.detailed_hud.note"] = "Aggiunge nome GPU, memoria e contatori culling all'HUD. (Sicuro • Nessun aumento FPS)",
             ["opt.debug_log.label"] = "Abilita log di diagnostica",
             ["opt.debug_log.note"] = "Scrive statistiche hardware e scena in UserData/HylandBoost/debug.log. Tieni NO salvo per segnalare bug. (Sicuro)",
@@ -131,7 +131,7 @@ namespace HylandBoost.Localization
             ["opt.dyn_batching.label"] = "Abilita batching dinamico URP",
             ["opt.dyn_batching.note"] = "Combina piccoli oggetti mobili in meno draw call riducendo il carico CPU. (Sicuro • Guadagno basso-medio)",
             ["opt.fast_srgb.label"] = "sRGB veloce e ottimizzazione buffer",
-            ["opt.fast_srgb.note"] = "Usa calcoli colore più veloci e gestione buffer sicura per vendor GPU (Auto su NVIDIA, Discard su AMD). (Sicuro • Piccolo guadagno)",
+            ["opt.fast_srgb.note"] = "Usa calcoli colore più veloci e gestione buffer automatica. Uguale su NVIDIA, AMD e Intel. (Sicuro • Piccolo guadagno)",
             ["opt.msaa.label"] = "Campioni MSAA",
             ["opt.msaa.note"] = "Antialiasing hardware molto pesante su GPU. Tieni NO e usa FXAA/SMAA/TAA sotto per molti più FPS. (Sicuro • Alto guadagno su NO)",
             ["opt.camera_aa.label"] = "Antialiasing telecamera",
@@ -324,6 +324,14 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Sicurezza salvataggi",
             ["mmp.debug_note"] = "Spento di default (zero I/O in background). Attiva solo per raccogliere UserData/HylandBoost/debug.log.",
             ["mmp.changelog"] =
+                "v1.0.1\n" +
+                "- Aggiornato per Schedule I 0.4.9.\n" +
+                "- Corretto l'errore che bloccava il contatore FPS e il menu in italiano e nella maggior parte delle lingue.\n" +
+                "- Vanilla e le opzioni disattivate ora ripristinano completamente la grafica originale.\n" +
+                "- La pagina di ModManagerPlus ora appare, con ripristino e tutte le sottopagine.\n" +
+                "- Ora anche oggetti e NPC del tuo salvataggio vengono ottimizzati a caricamento finito.\n" +
+                "- Migliore compatibilità con altre mod: niente più riapplicazione quando un'altra mod salva le impostazioni, e solo le animazioni degli NPC fuori schermo vanno in pausa.\n" +
+                "\n" +
                 "v1.0.0 (GPL-3.0)\n" +
                 "- Supporto nativo per tutte le 8 lingue di Schedule I 0.4.8 (EN, DE, ES, FR, IT, JA, PT-BR, ZH-Hans) con sincronizzazione live e font CJK.\n" +
                 "- Ottimizzazione GPU multi-vendor (NVIDIA, AMD e Intel) con URP SRP Batcher e FSR 1.0.\n" +
@@ -389,7 +397,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Batata (Limpo)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.0 por J1gno",
+            ["ui.subtitle"] = "v1.0.1 por J1gno",
             ["ui.autosaving"] = "Salvando...",
             ["ui.saved"] = "Salvo!",
             ["ui.autosave_on"] = "Salvamento auto SIM",
@@ -416,7 +424,7 @@ namespace HylandBoost.Localization
             // Sections
             ["sec.master_controls"] = "Controles principais",
             ["sec.frame_pacing"] = "Ritmo de quadros e vídeo",
-            ["sec.upscaling"] = "Upscaling espacial (FSR 1.0 - Funciona em NVIDIA, AMD e Intel)",
+            ["sec.upscaling"] = "Upscaling espacial (FSR 1.0 - NVIDIA, AMD e Intel)",
             ["sec.urp_batching"] = "Pipeline URP e agrupamento",
             ["sec.geo_tex_anim"] = "Geometria, texturas e animação",
             ["sec.postfx"] = "Pós-processamento e efeitos",
@@ -438,7 +446,7 @@ namespace HylandBoost.Localization
             ["opt.mod_enabled.note"] = "Liga ou desliga todas as otimizações. Desligar restaura imediatamente os gráficos Vanilla originais. (Seguro)",
             ["opt.show_hud.label"] = "Mostrar HUD de desempenho ({0})",
             ["opt.show_hud.note"] = "Exibe um contador compacto de FPS e frametime no canto superior esquerdo. Desligado tem custo zero. (Seguro • Sem ganho de FPS)",
-            ["opt.detailed_hud.label"] = "Mostrar telemetria detalhada no HUD (Shift+{0})",
+            ["opt.detailed_hud.label"] = "Mostrar dados detalhados no HUD (Shift+{0})",
             ["opt.detailed_hud.note"] = "Adiciona nome da GPU, memória e contadores de culling ao HUD. (Seguro • Sem ganho de FPS)",
             ["opt.debug_log.label"] = "Ativar log de diagnóstico",
             ["opt.debug_log.note"] = "Grava estatísticas de hardware e cena em UserData/HylandBoost/debug.log. Mantenha NÃO salvo ao investigar bugs. (Seguro)",
@@ -459,7 +467,7 @@ namespace HylandBoost.Localization
             ["opt.dyn_batching.label"] = "Ativar batching dinâmico URP",
             ["opt.dyn_batching.note"] = "Combina objetos móveis pequenos em menos draw calls para aliviar a CPU. (Seguro • Ganho baixo-médio)",
             ["opt.fast_srgb.label"] = "sRGB rápido e otimização de buffer",
-            ["opt.fast_srgb.note"] = "Usa cálculos de cor mais rápidos e buffers seguros por fabricante (Auto em NVIDIA, Discard em AMD). (Seguro • Pequeno ganho)",
+            ["opt.fast_srgb.note"] = "Usa cálculos de cor mais rápidos e buffers automáticos. Igual em NVIDIA, AMD e Intel. (Seguro • Pequeno ganho)",
             ["opt.msaa.label"] = "Amostras MSAA",
             ["opt.msaa.note"] = "Suavização por hardware muito pesada na GPU. Mantenha NÃO e use FXAA/SMAA/TAA abaixo para bem mais FPS. (Seguro • Alto ganho em NÃO)",
             ["opt.camera_aa.label"] = "Antisserrilhamento da câmera",
@@ -652,6 +660,14 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Segurança do save",
             ["mmp.debug_note"] = "Desligado por padrão (zero E/S em segundo plano). Ative apenas para coletar UserData/HylandBoost/debug.log.",
             ["mmp.changelog"] =
+                "v1.0.1\n" +
+                "- Atualizado para Schedule I 0.4.9.\n" +
+                "- Corrigido o erro que quebrava o contador de FPS e o menu em português e na maioria dos idiomas.\n" +
+                "- Vanilla e as opções desativadas agora restauram totalmente os gráficos originais.\n" +
+                "- A página do ModManagerPlus agora aparece, com redefinição e todas as subpáginas.\n" +
+                "- Objetos e NPCs do seu save agora também são otimizados depois do carregamento.\n" +
+                "- Melhor compatibilidade com outros mods: nada é reaplicado quando outro mod salva as configurações, e só as animações de NPCs fora da tela são pausadas.\n" +
+                "\n" +
                 "v1.0.0 (GPL-3.0)\n" +
                 "- Suporte nativo aos 8 idiomas do Schedule I 0.4.8 (EN, DE, ES, FR, IT, JA, PT-BR, ZH-Hans) com sincronização ao vivo e fontes CJK.\n" +
                 "- Otimização multi-GPU (NVIDIA, AMD e Intel) com URP SRP Batcher e FSR 1.0.\n" +

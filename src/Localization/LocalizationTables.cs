@@ -5,8 +5,12 @@ namespace HylandBoost.Localization
 {
     internal static partial class LocalizationTables
     {
-        private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> Tables =
-            new(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> Tables;
+
+        // Must stay in the static constructor: as a field initializer this can run before the language tables below exist and store nulls.
+        static LocalizationTables()
+        {
+            Tables = new(StringComparer.OrdinalIgnoreCase)
             {
                 ["en"] = En,
                 ["de"] = De,
@@ -17,6 +21,7 @@ namespace HylandBoost.Localization
                 ["pt-BR"] = PtBr,
                 ["zh-Hans"] = ZhHans
             };
+        }
 
         public static bool TryGet(string langCode, string key, out string value)
         {
@@ -84,7 +89,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Potato (Clean)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.0 by J1gno",
+            ["ui.subtitle"] = "v1.0.1 by J1gno",
             ["ui.autosaving"] = "Auto-saving...",
             ["ui.saved"] = "Saved!",
             ["ui.autosave_on"] = "Auto-save ON",
@@ -133,7 +138,7 @@ namespace HylandBoost.Localization
             ["opt.mod_enabled.note"] = "Turns all Hyland Boost optimizations on or off. Turning OFF restores original Vanilla settings immediately. (Safe)",
             ["opt.show_hud.label"] = "Show Performance HUD ({0})",
             ["opt.show_hud.note"] = "Shows a small FPS & frame-time counter in the top-left corner. Turning OFF uses zero HUD overhead. (Safe • No FPS gain)",
-            ["opt.detailed_hud.label"] = "Show Detailed Telemetry in HUD (Shift+{0})",
+            ["opt.detailed_hud.label"] = "Show Detailed Stats in HUD (Shift+{0})",
             ["opt.detailed_hud.note"] = "Adds GPU name, memory, and culling counters to the corner HUD. (Safe • No FPS gain)",
             ["opt.debug_log.label"] = "Enable Troubleshooting Debug Log",
             ["opt.debug_log.note"] = "Writes hardware & scene stats to UserData/HylandBoost/debug.log. Keep OFF unless troubleshooting a bug. (Safe)",
@@ -154,7 +159,7 @@ namespace HylandBoost.Localization
             ["opt.dyn_batching.label"] = "Enable URP Dynamic Batching",
             ["opt.dyn_batching.note"] = "Combines small moving objects into fewer draw calls to reduce CPU load. (Safe • Small-Med FPS gain)",
             ["opt.fast_srgb.label"] = "Fast sRGB & Render Store Optimization",
-            ["opt.fast_srgb.note"] = "Uses faster color math and GPU-vendor-safe buffer handling (Auto on NVIDIA, Discard on AMD). (Safe • Small FPS gain)",
+            ["opt.fast_srgb.note"] = "Uses faster color math and automatic buffer handling. Works the same on NVIDIA, AMD & Intel. (Safe • Small FPS gain)",
             ["opt.msaa.label"] = "MSAA Samples",
             ["opt.msaa.note"] = "Hardware edge smoothing. Very heavy on GPU — keep Off and use FXAA/SMAA/TAA below for much better FPS. (Safe • High FPS gain when Off)",
             ["opt.camera_aa.label"] = "Camera Anti-Aliasing",
@@ -347,6 +352,14 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Save Safety",
             ["mmp.debug_note"] = "Off by default (zero background disk I/O). Enable only when collecting UserData/HylandBoost/debug.log for troubleshooting.",
             ["mmp.changelog"] =
+                "v1.0.1\n" +
+                "- Updated for Schedule I 0.4.9.\n" +
+                "- Fixed the crash that broke the FPS counter and menu in English and most other languages.\n" +
+                "- Fixed Vanilla and switched-off options not fully restoring the original graphics.\n" +
+                "- The ModManagerPlus page now appears, with reset buttons and all sub pages.\n" +
+                "- Objects and NPCs from your save are now optimized too, once it has loaded.\n" +
+                "- Works better with other mods: no more re-applying when another mod saves its settings, and only NPC animations pause off-screen.\n" +
+                "\n" +
                 "v1.0.0 (GPL-3.0)\n" +
                 "- Native Schedule I 0.4.8 localization support for all 8 languages (EN, DE, ES, FR, IT, JA, PT-BR, ZH-Hans) with live sync & CJK font rendering.\n" +
                 "- Cross-vendor GPU optimization (NVIDIA, AMD & Intel) with URP SRP Batcher & FSR 1.0.\n" +
@@ -412,7 +425,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Kartoffel (Sauber)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.0 von J1gno",
+            ["ui.subtitle"] = "v1.0.1 von J1gno",
             ["ui.autosaving"] = "Speichert...",
             ["ui.saved"] = "Gespeichert!",
             ["ui.autosave_on"] = "Auto-Speichern EIN",
@@ -461,7 +474,7 @@ namespace HylandBoost.Localization
             ["opt.mod_enabled.note"] = "Schaltet alle Optimierungen ein oder aus. Beim Ausschalten werden sofort die Vanilla-Einstellungen wiederhergestellt. (Sicher)",
             ["opt.show_hud.label"] = "Leistungs-HUD anzeigen ({0})",
             ["opt.show_hud.note"] = "Zeigt einen kompakten FPS- & Framezeit-Zähler oben links. Ausgeschaltet verursacht es null Overhead. (Sicher • Kein FPS-Gewinn)",
-            ["opt.detailed_hud.label"] = "Detaillierte Telemetrie im HUD (Shift+{0})",
+            ["opt.detailed_hud.label"] = "Detaillierte Werte im HUD (Shift+{0})",
             ["opt.detailed_hud.note"] = "Zeigt zusätzlich GPU-Name, Speicher und Culling-Zähler im HUD an. (Sicher • Kein FPS-Gewinn)",
             ["opt.debug_log.label"] = "Fehlerbehebungs-Protokoll aktivieren",
             ["opt.debug_log.note"] = "Schreibt Hardware- & Szenendaten in UserData/HylandBoost/debug.log. Nur bei Fehlersuche einschalten. (Sicher)",
@@ -482,7 +495,7 @@ namespace HylandBoost.Localization
             ["opt.dyn_batching.label"] = "URP Dynamisches Batching",
             ["opt.dyn_batching.note"] = "Fasst kleine bewegliche Objekte zu weniger Draw-Calls zusammen und entlastet die CPU. (Sicher • Kleiner–mittlerer FPS-Gewinn)",
             ["opt.fast_srgb.label"] = "Schnelles sRGB & Render-Store-Optimierung",
-            ["opt.fast_srgb.note"] = "Nutzt schnellere Farbberechnung und GPU-sichere Pufferbehandlung (Auto bei NVIDIA, Discard bei AMD). (Sicher • Kleiner FPS-Gewinn)",
+            ["opt.fast_srgb.note"] = "Nutzt schnellere Farbberechnung und automatische Pufferbehandlung. Gleich auf NVIDIA, AMD & Intel. (Sicher • Kleiner FPS-Gewinn)",
             ["opt.msaa.label"] = "MSAA-Samples",
             ["opt.msaa.note"] = "Hardware-Kantenglättung – sehr GPU-lastig. Aus lassen und unten FXAA/SMAA/TAA nutzen für viel mehr FPS. (Sicher • Hoher FPS-Gewinn wenn AUS)",
             ["opt.camera_aa.label"] = "Kamera-Kantenglättung",
@@ -675,6 +688,14 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Spielstand-Sicherheit",
             ["mmp.debug_note"] = "Standardmäßig deaktiviert (kein Hintergrund-I/O). Nur für UserData/HylandBoost/debug.log zur Fehleranalyse aktivieren.",
             ["mmp.changelog"] =
+                "v1.0.1\n" +
+                "- Angepasst an Schedule I 0.4.9.\n" +
+                "- Absturz behoben, der FPS-Anzeige und Menü auf Deutsch und in den meisten anderen Sprachen lahmlegte.\n" +
+                "- Vanilla und deaktivierte Optionen stellen die Originalgrafik jetzt vollständig wieder her.\n" +
+                "- Die ModManagerPlus-Seite erscheint jetzt, mit Zurücksetzen und allen Unterseiten.\n" +
+                "- Objekte und NPCs aus deinem Spielstand werden jetzt nach dem Laden ebenfalls optimiert.\n" +
+                "- Verträgt sich besser mit anderen Mods: kein erneutes Anwenden, wenn eine andere Mod speichert, und nur NPC-Animationen pausieren außerhalb des Bildes.\n" +
+                "\n" +
                 "v1.0.0 (GPL-3.0)\n" +
                 "- Native Schedule I 0.4.8-Lokalisierung für alle 8 Sprachen (EN, DE, ES, FR, IT, JA, PT-BR, ZH-Hans) mit Live-Sync & CJK-Schriftarten.\n" +
                 "- Herstellerübergreifende GPU-Optimierung (NVIDIA, AMD & Intel) mit URP SRP-Batcher & FSR 1.0.\n" +

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Il2CppScheduleOne.AvatarFramework;
 using Il2CppScheduleOne.DevUtilities;
 using Il2CppScheduleOne.Lighting;
@@ -54,18 +55,18 @@ namespace HylandBoost.Modules
 
         public static void OnSceneLoaded()
         {
+            ShowDistanceCulled();
             _vlbSd = Array.Empty<CachedBeamSd>();
             _vlbHd = Array.Empty<CachedBeamHd>();
             _vlbDust = Array.Empty<VolumetricDustParticles>();
             _particles = Array.Empty<CachedParticle>();
             _worldCanvases = Array.Empty<CachedCanvas>();
+            VolumetricBeamsCulled = 0;
+            VolumetricDustCulled = 0;
+            ParticlesCulled = 0;
+            WorldCanvasesCulled = 0;
             _cachedMainCamera = null;
             _cachedMainCamTransform = null;
-
-            _culledByModParticles.Clear();
-            _culledByModCanvases.Clear();
-            _culledByModVlbSd.Clear();
-            _culledByModVlbHd.Clear();
 
             _vlbCursor = 0;
             _particleCursor = 0;
@@ -123,6 +124,8 @@ namespace HylandBoost.Modules
                     ? Mathf.Clamp(targetFar, 100f, 2000f)
                     : EngineStateBackup.OriginalCameraFarClips[camId];
 
+                bool spherical = cam.layerCullSpherical;
+                EngineStateBackup.Remember(cam, "spherical", () => cam.layerCullSpherical = spherical);
                 cam.layerCullSpherical = HylandBoostConfig.EnableSphericalLayerCulling.Value;
 
                 float scale = Mathf.Clamp(HylandBoostConfig.LayerCullScale.Value, 0.30f, 1.0f);
@@ -192,8 +195,19 @@ namespace HylandBoost.Modules
                 var culler = ShadowCasterCuller.Instance;
                 if (UnitySafe.IsAlive(culler))
                 {
+                    EngineStateBackup.Undo(culler, "culler");
                     if (HylandBoostConfig.OptimizeShadowCasterCuller.Value)
                     {
+                        bool enabled = culler.StaticCullingEnabled;
+                        int delay = culler._disableDelayFrames;
+                        float length = culler._maxShadowLength;
+                        EngineStateBackup.Remember(culler, "culler", () =>
+                        {
+                            culler.StaticCullingEnabled = enabled;
+                            culler._disableDelayFrames = delay;
+                            culler._maxShadowLength = length;
+                        });
+
                         culler.StaticCullingEnabled = true;
                         culler._disableDelayFrames = 2;
                         culler._maxShadowLength = Mathf.Min(culler._maxShadowLength > 1f ? culler._maxShadowLength : 50f,
@@ -207,33 +221,7 @@ namespace HylandBoost.Modules
 
             try
             {
-                var lods = UnityEngine.Object.FindObjectsByType<ShadowLODController>(
-                    FindObjectsInactive.Include,
-                    FindObjectsSortMode.None);
-
-                if (lods != null)
-                {
-                    float scale = Mathf.Clamp(HylandBoostConfig.ShadowLodDistanceScale.Value, 0.20f, 1.0f);
-                    bool allowSoft = HylandBoostConfig.SoftShadowQualityLevel.Value > 0;
-
-                    for (int i = 0; i < lods.Length; i++)
-                    {
-                        var slc = lods[i];
-                        if (!UnitySafe.IsAlive(slc)) continue;
-                        int id = slc.GetInstanceID();
-
-                        if (!EngineStateBackup.OriginalShadowLods.TryGetValue(id, out var orig))
-                        {
-                            orig = (slc._softShadowDistance, slc._hardShadowDistance, slc._softShadowEnabled);
-                            EngineStateBackup.OriginalShadowLods[id] = orig;
-                        }
-
-                        slc._softShadowEnabled = orig.softEnabled && allowSoft;
-                        slc._softShadowDistance = orig.softDist * scale;
-                        slc._hardShadowDistance = orig.hardDist * scale;
-                        slc.RecalculateDistances();
-                    }
-                }
+                ApplyLightShadowLods();
             }
             catch { }
 
@@ -250,8 +238,18 @@ namespace HylandBoost.Modules
                     {
                         var s = setters[i];
                         if (!UnitySafe.IsAlive(s)) continue;
+                        EngineStateBackup.Undo(s, "distances");
                         if (s.ShadowCullDistance > 0f)
                         {
+                            float shadow = s.ShadowCullDistance, trash = s.TrashDistance, npc = s.NPCDistance;
+                            EngineStateBackup.Remember(s, "distances", () =>
+                            {
+                                s.ShadowCullDistance = shadow;
+                                s.TrashDistance = trash;
+                                s.NPCDistance = npc;
+                                s.Apply();
+                            });
+
                             s.ShadowCullDistance = Mathf.Min(s.ShadowCullDistance, HylandBoostConfig.ShadowDistance.Value);
                             s.TrashDistance = Mathf.Min(s.TrashDistance, 25f * scale);
                             s.NPCDistance = Mathf.Min(s.NPCDistance, 60f * scale);
@@ -261,6 +259,28 @@ namespace HylandBoost.Modules
                 }
             }
             catch { }
+        }
+
+        // Kept separate: if a game update removes LightShadowLOD, only this call fails instead of every shadow tweak.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ApplyLightShadowLods()
+        {
+            var lods = UnityEngine.Object.FindObjectsByType<LightShadowLOD>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None);
+            if (lods == null) return;
+
+            float scale = Mathf.Clamp(HylandBoostConfig.ShadowLodDistanceScale.Value, 0.20f, 1.0f);
+            for (int i = 0; i < lods.Length; i++)
+            {
+                var lod = lods[i];
+                if (!UnitySafe.IsAlive(lod)) continue;
+                EngineStateBackup.Undo(lod, "range");
+                float range = lod._shadowRange;
+                if (range <= 0f) continue;
+                EngineStateBackup.Remember(lod, "range", () => lod._shadowRange = range);
+                lod._shadowRange = range * scale;
+            }
         }
 
         private static void ApplyAvatarAndAnimatorCulling()
@@ -275,6 +295,7 @@ namespace HylandBoost.Modules
                     FindObjectsInactive.Include,
                     FindObjectsSortMode.None);
 
+                var npcAnimators = new HashSet<int>();
                 Transform localPlayerRoot = null;
                 if (UnitySafe.IsAlive(Player.Local))
                     localPlayerRoot = Player.Local.transform;
@@ -285,6 +306,9 @@ namespace HylandBoost.Modules
                     {
                         var av = avatars[i];
                         if (!UnitySafe.IsAlive(av)) continue;
+
+                        if (UnitySafe.IsAlive(av.Animation) && UnitySafe.IsAlive(av.Animation._animator))
+                            npcAnimators.Add(av.Animation._animator.GetInstanceID());
 
                         if (UnitySafe.IsAlive(localPlayerRoot) && av.transform.IsChildOf(localPlayerRoot))
                             continue;
@@ -305,10 +329,11 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                if (HylandBoostConfig.CullOffscreenAnimators.Value)
+                bool cullAnimators = HylandBoostConfig.CullOffscreenAnimators.Value;
+                if (cullAnimators || EngineStateBackup.OriginalAnimatorCulling.Count > 0)
                 {
                     var animators = UnityEngine.Object.FindObjectsByType<Animator>(
-                        FindObjectsInactive.Exclude,
+                        cullAnimators ? FindObjectsInactive.Exclude : FindObjectsInactive.Include,
                         FindObjectsSortMode.None);
 
                     if (animators != null)
@@ -326,10 +351,20 @@ namespace HylandBoost.Modules
                                 continue;
 
                             int id = anim.GetInstanceID();
-                            if (!EngineStateBackup.OriginalAnimatorCulling.ContainsKey(id))
-                                EngineStateBackup.OriginalAnimatorCulling[id] = anim.cullingMode;
+                            bool known = EngineStateBackup.OriginalAnimatorCulling.TryGetValue(id, out var origMode);
+                            if (!cullAnimators)
+                            {
+                                if (known) anim.cullingMode = origMode;
+                                continue;
+                            }
 
-                            if (anim.cullingMode == AnimatorCullingMode.AlwaysAnimate)
+                            // UI, machine and other mods' animators may have to keep running unseen.
+                            if (!known && !npcAnimators.Contains(id)) continue;
+
+                            if (!known)
+                                EngineStateBackup.OriginalAnimatorCulling[id] = origMode = anim.cullingMode;
+
+                            if (origMode == AnimatorCullingMode.AlwaysAnimate)
                             {
                                 anim.cullingMode = AnimatorCullingMode.CullCompletely;
                                 animsCulled++;
@@ -348,6 +383,7 @@ namespace HylandBoost.Modules
         {
             try
             {
+                ShowDistanceCulled();
                 var sd = UnityEngine.Object.FindObjectsByType<VolumetricLightBeamSD>(
                     FindObjectsInactive.Include,
                     FindObjectsSortMode.None);
@@ -441,6 +477,16 @@ namespace HylandBoost.Modules
                 var d = _vlbDust[i];
                 if (!UnitySafe.IsAlive(d)) continue;
 
+                EngineStateBackup.Undo(d, "dust");
+                bool enabled = d.enabled, culling = d.cullingEnabled;
+                float distance = d.cullingMaxDistance;
+                EngineStateBackup.Remember(d, "dust", () =>
+                {
+                    d.cullingEnabled = culling;
+                    d.cullingMaxDistance = distance;
+                    d.enabled = enabled;
+                });
+
                 if (disableDust)
                 {
                     if (d.enabled) d.enabled = false;
@@ -449,7 +495,6 @@ namespace HylandBoost.Modules
                 }
                 else
                 {
-                    if (!d.enabled) d.enabled = true;
                     d.cullingEnabled = true;
                     d.cullingMaxDistance = cullDist;
                 }
@@ -628,6 +673,31 @@ namespace HylandBoost.Modules
             WorldCanvasesCulled = _culledByModCanvases.Count;
         }
 
+        // Must run before the caches are replaced, or objects we hid would stay hidden for good.
+        private static void ShowDistanceCulled()
+        {
+            for (int i = 0; i < _vlbSd.Length; i++)
+                if (UnitySafe.IsAlive(_vlbSd[i].Beam) && _culledByModVlbSd.Contains(_vlbSd[i].Id))
+                    _vlbSd[i].Beam.enabled = true;
+
+            for (int i = 0; i < _vlbHd.Length; i++)
+                if (UnitySafe.IsAlive(_vlbHd[i].Beam) && _culledByModVlbHd.Contains(_vlbHd[i].Id))
+                    _vlbHd[i].Beam.enabled = true;
+
+            for (int i = 0; i < _particles.Length; i++)
+                if (UnitySafe.IsAlive(_particles[i].Renderer) && _culledByModParticles.Contains(_particles[i].Id))
+                    _particles[i].Renderer.enabled = true;
+
+            for (int i = 0; i < _worldCanvases.Length; i++)
+                if (UnitySafe.IsAlive(_worldCanvases[i].Canvas) && _culledByModCanvases.Contains(_worldCanvases[i].Id))
+                    _worldCanvases[i].Canvas.enabled = true;
+
+            _culledByModVlbSd.Clear();
+            _culledByModVlbHd.Clear();
+            _culledByModParticles.Clear();
+            _culledByModCanvases.Clear();
+        }
+
         public static void RestoreAll()
         {
             try
@@ -659,23 +729,6 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                var lods = UnityEngine.Object.FindObjectsByType<ShadowLODController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                if (lods != null)
-                {
-                    for (int i = 0; i < lods.Length; i++)
-                    {
-                        var slc = lods[i];
-                        if (!UnitySafe.IsAlive(slc)) continue;
-                        if (EngineStateBackup.OriginalShadowLods.TryGetValue(slc.GetInstanceID(), out var orig))
-                        {
-                            slc._softShadowDistance = orig.softDist;
-                            slc._hardShadowDistance = orig.hardDist;
-                            slc._softShadowEnabled = orig.softEnabled;
-                            slc.RecalculateDistances();
-                        }
-                    }
-                }
-
                 var avatars = UnityEngine.Object.FindObjectsByType<Il2CppScheduleOne.AvatarFramework.Avatar>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                 if (avatars != null)
                 {
@@ -703,30 +756,7 @@ namespace HylandBoost.Modules
                     }
                 }
 
-                for (int i = 0; i < _vlbSd.Length; i++)
-                    if (UnitySafe.IsAlive(_vlbSd[i].Beam) && _culledByModVlbSd.Contains(_vlbSd[i].Id))
-                        _vlbSd[i].Beam.enabled = true;
-
-                for (int i = 0; i < _vlbHd.Length; i++)
-                    if (UnitySafe.IsAlive(_vlbHd[i].Beam) && _culledByModVlbHd.Contains(_vlbHd[i].Id))
-                        _vlbHd[i].Beam.enabled = true;
-
-                for (int i = 0; i < _vlbDust.Length; i++)
-                    if (UnitySafe.IsAlive(_vlbDust[i]))
-                        _vlbDust[i].enabled = true;
-
-                for (int i = 0; i < _particles.Length; i++)
-                    if (UnitySafe.IsAlive(_particles[i].Renderer) && _culledByModParticles.Contains(_particles[i].Id))
-                        _particles[i].Renderer.enabled = true;
-
-                for (int i = 0; i < _worldCanvases.Length; i++)
-                    if (UnitySafe.IsAlive(_worldCanvases[i].Canvas) && _culledByModCanvases.Contains(_worldCanvases[i].Id))
-                        _worldCanvases[i].Canvas.enabled = true;
-
-                _culledByModVlbSd.Clear();
-                _culledByModVlbHd.Clear();
-                _culledByModParticles.Clear();
-                _culledByModCanvases.Clear();
+                ShowDistanceCulled();
 
                 VolumetricBeamsCulled = 0;
                 VolumetricDustCulled = 0;

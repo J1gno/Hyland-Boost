@@ -46,6 +46,8 @@ namespace HylandBoost.Modules
                 _cursor = 0;
                 ScannedRendererCount = _pendingRenderers.Length;
                 SmallPropShadowsStripped = 0;
+                InstancedMaterialsBoosted = 0;
+                _processedMaterials.Clear();
             }
             catch (Exception ex)
             {
@@ -121,27 +123,23 @@ namespace HylandBoost.Modules
                 var mr = _pendingRenderers[i];
                 if (!UnitySafe.IsAlive(mr) || ModCompat.IsExcluded(mr)) continue;
 
-                if (doInstancing)
+                var mats = mr.sharedMaterials;
+                if (mats != null)
                 {
-                    var mats = mr.sharedMaterials;
-                    if (mats != null)
+                    for (int m = 0; m < mats.Length; m++)
                     {
-                        for (int m = 0; m < mats.Length; m++)
-                        {
-                            var mat = mats[m];
-                            if (!UnitySafe.IsAlive(mat)) continue;
-                            int matId = mat.GetInstanceID();
-                            if (!_processedMaterials.Add(matId)) continue;
+                        var mat = mats[m];
+                        if (!UnitySafe.IsAlive(mat)) continue;
+                        int matId = mat.GetInstanceID();
+                        if (!_processedMaterials.Add(matId)) continue;
 
-                            if (!EngineStateBackup.OriginalMaterialInstancing.ContainsKey(matId))
-                                EngineStateBackup.OriginalMaterialInstancing[matId] = mat.enableInstancing;
+                        bool current = mat.enableInstancing;
+                        if (!EngineStateBackup.OriginalMaterialInstancing.TryGetValue(matId, out bool original))
+                            EngineStateBackup.OriginalMaterialInstancing[matId] = original = current;
 
-                            if (!mat.enableInstancing && ModCompat.IsShaderSafeForGpuInstancing(mat, strictShaders))
-                            {
-                                mat.enableInstancing = true;
-                                InstancedMaterialsBoosted++;
-                            }
-                        }
+                        bool boost = !original && doInstancing && ModCompat.IsShaderSafeForGpuInstancing(mat, strictShaders);
+                        if (current != (original || boost)) mat.enableInstancing = original || boost;
+                        if (boost) InstancedMaterialsBoosted++;
                     }
                 }
 
@@ -178,6 +176,8 @@ namespace HylandBoost.Modules
             }
 
             _cursor = end;
+            if (_cursor >= _pendingRenderers.Length)
+                ModManagerPlusIntegration.UpdateStatus();
         }
     }
 }

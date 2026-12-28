@@ -14,6 +14,9 @@ namespace HylandBoost.Modules
     // Contributors: Add new Harmony postfixes in HylandBoostHarmonyPatches with [HarmonyPriority(Priority.Last)].
     public static class CpuAndMemoryOptimizer
     {
+        private static bool? _gameAutoSync;
+        private static float? _gameFixedDelta;
+
         public static bool HarmonyPatched { get; private set; }
 
         public static void InstallPatches(HarmonyLib.Harmony harmony)
@@ -59,22 +62,35 @@ namespace HylandBoost.Modules
                     float ms = Mathf.Clamp(HylandBoostConfig.IncrementalGcTimeSliceMs.Value, 0.5f, 4.0f);
                     GarbageCollector.incrementalTimeSliceNanoseconds = (ulong)(ms * 1_000_000.0);
                 }
+                else if (GarbageCollector.isIncremental && EngineStateBackup.Quality.IncrementalGcNs > 0)
+                {
+                    GarbageCollector.incrementalTimeSliceNanoseconds = EngineStateBackup.Quality.IncrementalGcNs;
+                }
 
                 QualitySettings.asyncUploadTimeSlice = Mathf.Clamp(HylandBoostConfig.AsyncUploadTimeSliceMs.Value, 1, 12);
                 int maxBuf = (ModCompat.GpuVramMb > 0 && ModCompat.GpuVramMb <= 4200) ? 8 : 64;
                 QualitySettings.asyncUploadBufferSize = Mathf.Clamp(HylandBoostConfig.AsyncUploadBufferMb.Value, 4, maxBuf);
                 QualitySettings.asyncUploadPersistentBuffer = true;
 
-                Physics.autoSyncTransforms = !HylandBoostConfig.DisableAutoSyncTransforms.Value;
+                if (HylandBoostConfig.DisableAutoSyncTransforms.Value)
+                {
+                    _gameAutoSync ??= Physics.autoSyncTransforms;
+                    Physics.autoSyncTransforms = false;
+                }
+                else
+                {
+                    ReleaseAutoSync();
+                }
 
                 float hz = HylandBoostConfig.PhysicsTickRateHz.Value;
                 if (hz >= 25f && hz <= 60f)
                 {
+                    _gameFixedDelta ??= Time.fixedDeltaTime;
                     Time.fixedDeltaTime = 1f / hz;
                 }
-                else if (EngineStateBackup.Quality.Captured && EngineStateBackup.Quality.FixedDeltaTime > 0.005f)
+                else
                 {
-                    Time.fixedDeltaTime = EngineStateBackup.Quality.FixedDeltaTime;
+                    ReleaseFixedDelta();
                 }
             }
             catch (Exception ex)
@@ -94,11 +110,23 @@ namespace HylandBoost.Modules
 
                 QualitySettings.asyncUploadTimeSlice = q.AsyncUploadTimeSlice;
                 QualitySettings.asyncUploadBufferSize = q.AsyncUploadBufferSize;
-                Physics.autoSyncTransforms = q.AutoSyncTransforms;
-                if (q.FixedDeltaTime > 0.005f)
-                    Time.fixedDeltaTime = q.FixedDeltaTime;
+                ReleaseAutoSync();
+                ReleaseFixedDelta();
             }
             catch { }
+        }
+
+        // Only hand back what we overrode: game-speed and slow-motion mods change fixedDeltaTime themselves.
+        private static void ReleaseAutoSync()
+        {
+            if (_gameAutoSync is bool sync) Physics.autoSyncTransforms = sync;
+            _gameAutoSync = null;
+        }
+
+        private static void ReleaseFixedDelta()
+        {
+            if (_gameFixedDelta is float delta) Time.fixedDeltaTime = delta;
+            _gameFixedDelta = null;
         }
     }
 

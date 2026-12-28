@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -51,10 +53,6 @@ namespace HylandBoost.Core
         public int ParticleRaycastBudget;
         public int AsyncUploadTimeSlice;
         public int AsyncUploadBufferSize;
-        public int VSyncCount;
-        public int TargetFrameRate;
-        public float FixedDeltaTime;
-        public bool AutoSyncTransforms;
         public ulong IncrementalGcNs;
         public bool CameraRelativeLightCulling;
         public bool CameraRelativeShadowCulling;
@@ -65,12 +63,38 @@ namespace HylandBoost.Core
         public static readonly Dictionary<int, UrpAssetSnapshot> UrpBackups = new();
         public static readonly QualitySnapshot Quality = new();
         public static readonly Dictionary<int, float> OriginalOptimizedLightDistances = new();
-        public static readonly Dictionary<int, (float softDist, float hardDist, bool softEnabled)> OriginalShadowLods = new();
         public static readonly Dictionary<int, float> OriginalAvatarCullRanges = new();
         public static readonly Dictionary<int, ShadowCastingMode> OriginalShadowCastingModes = new();
         public static readonly Dictionary<int, bool> OriginalMaterialInstancing = new();
         public static readonly Dictionary<int, AnimatorCullingMode> OriginalAnimatorCulling = new();
         public static readonly Dictionary<int, float> OriginalCameraFarClips = new();
+
+        private static readonly Dictionary<(int id, string what), (UnityEngine.Object target, Action undo)> _undo = new();
+
+        // Stores how to undo a change to target. The first call wins, so undo must capture the value from before the change.
+        public static void Remember(UnityEngine.Object target, string what, Action undo) =>
+            _undo.TryAdd((target.GetInstanceID(), what), (target, undo));
+
+        public static void Undo(UnityEngine.Object target, string what)
+        {
+            if (_undo.Remove((target.GetInstanceID(), what), out var entry))
+                RunUndo(entry.target, entry.undo);
+        }
+
+        public static void UndoAll()
+        {
+            var entries = _undo.Values.ToArray();
+            _undo.Clear();
+            foreach (var (target, undo) in entries)
+                RunUndo(target, undo);
+        }
+
+        private static void RunUndo(UnityEngine.Object target, Action undo)
+        {
+            if (!UnitySafe.IsAlive(target)) return;
+            try { undo(); }
+            catch (Exception ex) { MelonLoader.MelonLogger.Warning($"[HylandBoost] Restore error: {ex.Message}"); }
+        }
 
         public static void CaptureQualityIfNeeded()
         {
@@ -86,10 +110,6 @@ namespace HylandBoost.Core
             Quality.ParticleRaycastBudget = QualitySettings.particleRaycastBudget;
             Quality.AsyncUploadTimeSlice = QualitySettings.asyncUploadTimeSlice;
             Quality.AsyncUploadBufferSize = QualitySettings.asyncUploadBufferSize;
-            Quality.VSyncCount = QualitySettings.vSyncCount;
-            Quality.TargetFrameRate = Application.targetFrameRate;
-            Quality.FixedDeltaTime = Time.fixedDeltaTime;
-            Quality.AutoSyncTransforms = Physics.autoSyncTransforms;
             Quality.IncrementalGcNs = GarbageCollector.incrementalTimeSliceNanoseconds;
             Quality.CameraRelativeLightCulling = GraphicsSettings.cameraRelativeLightCulling;
             Quality.CameraRelativeShadowCulling = GraphicsSettings.cameraRelativeShadowCulling;
@@ -130,14 +150,11 @@ namespace HylandBoost.Core
             return snap;
         }
 
-        public static void ClearSceneCaches()
+        // The Original* values stay: objects that survive a scene load would otherwise be scaled down a second time.
+        public static void ForgetDestroyed()
         {
-            OriginalOptimizedLightDistances.Clear();
-            OriginalShadowLods.Clear();
-            OriginalAvatarCullRanges.Clear();
-            OriginalShadowCastingModes.Clear();
-            OriginalAnimatorCulling.Clear();
-            OriginalCameraFarClips.Clear();
+            foreach (var key in _undo.Where(e => !UnitySafe.IsAlive(e.Value.target)).Select(e => e.Key).ToArray())
+                _undo.Remove(key);
         }
     }
 }

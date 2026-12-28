@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using Il2CppScheduleOne.Persistence;
 using System.Diagnostics;
 using MelonLoader;
 using HylandBoost;
@@ -13,20 +15,25 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
-// Contributors: Update version here and in HylandBoost.csproj when cutting a release.
-[assembly: MelonInfo(typeof(HylandBoostMod), "Hyland Boost", "1.0.0", "J1gno", "https://github.com/J1gno/Hyland-Boost")]
+// Contributors: Update HylandBoostMod.Version, the "ui.subtitle" / "mmp.changelog" texts and HylandBoost.csproj when cutting a release.
+[assembly: MelonInfo(typeof(HylandBoostMod), "Hyland Boost", HylandBoostMod.Version, "J1gno", "https://github.com/J1gno/Hyland-Boost")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 
 namespace HylandBoost
 {
     public sealed class HylandBoostMod : MelonMod
     {
+        public const string Version = "1.0.1";
+
         private static bool _initialized;
         private static bool _headlessDisabled;
         private static readonly Stopwatch _tickStopwatch = new();
         private float _nextSceneApplyTime;
         private bool _pendingSceneApply;
         private float _nextPostProcessSyncTime;
+        private float _nextSaveLoadedCheck;
+        private bool _saveWasLoaded;
+        private static bool _preferencesSaved;
 
         private static string _cachedMenuKeyStr;
         private static Key _cachedMenuKey;
@@ -54,11 +61,10 @@ namespace HylandBoost
             CpuAndMemoryOptimizer.InstallPatches(HarmonyInstance);
             ModCompat.DetectInstalledMods();
             DebugProfilerLogger.Initialize();
-            ModManagerPlusIntegration.TryRegister();
             _initialized = true;
 
             LoggerInstance.Msg("==================================================");
-            LoggerInstance.Msg($" Hyland Boost v1.0.0 by J1gno ({ModCompat.GpuVendorName} / IL2CPP / URP / Locale: {HylandLocalization.CurrentCode})");
+            LoggerInstance.Msg($" Hyland Boost v{Version} by J1gno ({ModCompat.GpuVendorName} / IL2CPP / URP / Locale: {HylandLocalization.CurrentCode})");
             LoggerInstance.Msg($" Hotkeys: {HylandBoostConfig.MenuHotkey.Value} Settings | {HylandBoostConfig.HudHotkey.Value} HUD | {HylandBoostConfig.CyclePresetHotkey.Value} Cycle Preset");
             LoggerInstance.Msg(" Client-side only & zero save-file data (safe to remove mid-save)");
             LoggerInstance.Msg("==================================================");
@@ -68,15 +74,22 @@ namespace HylandBoost
         {
             if (_headlessDisabled || !_initialized) return;
             HylandLocalization.SyncFromGame(silent: true);
-            if (!ModManagerPlusIntegration.IsRegistered)
-                ModManagerPlusIntegration.TryRegister();
+            ModManagerPlusIntegration.TryRegister();
         }
 
         public override void OnPreferencesSaved()
         {
             if (_headlessDisabled || !_initialized || HylandBoostConfig.IsSavingInternally) return;
+            _preferencesSaved = true;
+        }
+
+        // MelonLoader calls OnPreferencesSaved when any mod saves, so only react if our own values changed.
+        private static void ApplyExternalPreferenceChanges()
+        {
+            if (!HylandBoostConfig.ChangedSinceApplied) return;
             RefreshHotkeyCache();
             HylandLocalization.OnConfigOverrideChanged();
+            HylandBoostConfig.ApplyExternallyChosenPreset();
             string scene = SceneManager.GetActiveScene().name ?? string.Empty;
             if (scene.Length == 0 || scene.Equals("Bootstrap", StringComparison.OrdinalIgnoreCase)) return;
             ApplyAllOptimizations();
@@ -104,7 +117,7 @@ namespace HylandBoost
         {
             if (_headlessDisabled) return;
             HylandLocalization.SyncFromGame(silent: false);
-            EngineStateBackup.ClearSceneCaches();
+            EngineStateBackup.ForgetDestroyed();
             BatchingAndInstancingOptimizer.OnSceneLoaded();
             SmartCullingOptimizer.OnSceneLoaded();
             DebugProfilerLogger.OnSceneLoaded(sceneName);
@@ -125,8 +138,29 @@ namespace HylandBoost
             HandleHotkeys();
             HylandBoostUI.TickAutoSave();
             HylandLocalization.Tick();
+            ModManagerPlusIntegration.Tick();
+
+            if (_preferencesSaved)
+            {
+                _preferencesSaved = false;
+                ApplyExternalPreferenceChanges();
+            }
 
             float now = Time.realtimeSinceStartup;
+
+            // Placed items and NPCs appear long after the scene loads, so apply again once the save is in.
+            if (now >= _nextSaveLoadedCheck)
+            {
+                _nextSaveLoadedCheck = now + 1f;
+                bool loaded = false;
+                try { loaded = IsSaveLoaded(); } catch { }
+                if (loaded && !_saveWasLoaded && ModCompat.IsModActive)
+                {
+                    _pendingSceneApply = true;
+                    _nextSceneApplyTime = now + 1f;
+                }
+                _saveWasLoaded = loaded;
+            }
 
             if (_pendingSceneApply && now >= _nextSceneApplyTime)
             {
@@ -160,6 +194,9 @@ namespace HylandBoost
                 DebugProfilerLogger.Tick();
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsSaveLoaded() => LoadManager.InstanceExists && LoadManager.Instance.IsGameLoaded;
+
         public override void OnGUI()
         {
             if (_headlessDisabled) return;
@@ -183,6 +220,7 @@ namespace HylandBoost
 
                 if (!ModCompat.IsModActive)
                 {
+                    HylandBoostConfig.MarkApplied();
                     UrpRendererOptimizer.RestoreVanilla();
                     BatchingAndInstancingOptimizer.RestoreAll();
                     SmartCullingOptimizer.RestoreAll();
@@ -192,6 +230,11 @@ namespace HylandBoost
                     DebugProfilerLogger.OnPresetApplied("RESTORE_VANILLA");
                     return;
                 }
+
+                // Re-enabled by hand after Vanilla: the active settings are no longer the Vanilla preset.
+                if (HylandBoostConfig.ActivePreset.Value == nameof(HylandPreset.Vanilla))
+                    HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
+                HylandBoostConfig.MarkApplied();
 
                 UrpRendererOptimizer.ApplyAll();
                 CpuAndMemoryOptimizer.ApplyAll();
@@ -269,15 +312,14 @@ namespace HylandBoost
                     return ctrl != null && ctrl.wasPressedThisFrame;
                 }
             }
-            catch
+            catch { }
+
+            // Also reached for names only the legacy input system knows (e.g. Alpha1, Mouse3).
+            try
             {
-                try
-                {
-                    if (keyCode != KeyCode.None)
-                        return Input.GetKeyDown(keyCode);
-                }
-                catch { }
+                return keyCode != KeyCode.None && Input.GetKeyDown(keyCode);
             }
+            catch { }
             return false;
         }
 

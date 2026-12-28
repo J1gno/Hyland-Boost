@@ -309,12 +309,12 @@ namespace HylandBoost.UI
                     : $"<color=#90A4AE>{T("ui.autosave_on")}</color>");
             GUILayout.Label(saveState, _labelStyle, GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button(T("ui.btn_rescan"), _buttonStyle, GUILayout.MinWidth(76f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(T("ui.btn_rescan"), _buttonStyle, FitWidth(T("ui.btn_rescan"), _buttonStyle, 76f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
             {
                 BatchingAndInstancingOptimizer.TriggerRescan();
                 HylandBoostMod.ApplyAllOptimizations();
             }
-            if (GUILayout.Button(T("ui.btn_reset_defaults"), _buttonStyle, GUILayout.MinWidth(115f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(T("ui.btn_reset_defaults"), _buttonStyle, FitWidth(T("ui.btn_reset_defaults"), _buttonStyle, 115f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
             {
                 _pendingAutoSave = false;
                 HylandBoostConfig.ResetToDefaults();
@@ -322,7 +322,7 @@ namespace HylandBoost.UI
                 HylandBoostMod.ApplyAllOptimizations();
                 _savedFlashUntil = Time.realtimeSinceStartup + 2.0f;
             }
-            if (GUILayout.Button(T("ui.btn_revert_vanilla"), _accentButtonStyle, GUILayout.MinWidth(130f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(T("ui.btn_revert_vanilla"), _accentButtonStyle, FitWidth(T("ui.btn_revert_vanilla"), _accentButtonStyle, 130f), GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
             {
                 _pendingAutoSave = false;
                 HylandBoostConfig.ApplyPreset(HylandPreset.Vanilla);
@@ -333,6 +333,13 @@ namespace HylandBoost.UI
 
             GUILayout.EndVertical();
             GUI.DragWindow(new Rect(0, 0, _windowRect.width - 36f, 28f));
+        }
+
+        // Never call GUILayout.MinWidth / MaxWidth: the game strips them and the restored copy throws in Il2Cpp.
+        private static GUILayoutOption FitWidth(string text, GUIStyle style, float min)
+        {
+            _measureContent.text = text;
+            return GUILayout.Width(Mathf.Max(min, style.CalcSize(_measureContent).x));
         }
 
         private static void DrawPresetButton(string label, HylandPreset preset)
@@ -394,7 +401,7 @@ namespace HylandBoost.UI
             GUILayout.BeginHorizontal();
             GUILayout.Label(T("lang.label"), _labelStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button(display, _buttonStyle, GUILayout.MinWidth(170f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(display, _buttonStyle, FitWidth(display, _buttonStyle, 170f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
             {
                 int nextIdx = (idx + 1) % values.Length;
                 HylandBoostConfig.LanguageOverride.Value = values[nextIdx];
@@ -467,7 +474,7 @@ namespace HylandBoost.UI
                 new[] { 256, 512, 1024, 2048 }, new[] { "256", "512", "1024", "2048" },
                 T("opt.add_shad_res.note"));
             CycleIntRow(T("opt.max_add_lights.label"), HylandBoostConfig.MaxAdditionalLightsPerObject,
-                new[] { 0, 1, 2, 4, 6, 8 }, new[] { "0", "1", "2", "4", "6", "8" },
+                new[] { 0, 1, 2, 3, 4, 6, 8 }, new[] { "0", "1", "2", "3", "4", "6", "8" },
                 T("opt.max_add_lights.note"));
             SliderRow(T("opt.opt_light_scale.label"), HylandBoostConfig.OptimizedLightDistanceScale, 0.25f, 1.0f, v => $"{Mathf.RoundToInt(v * 100)}%",
                 T("opt.opt_light_scale.note"));
@@ -516,8 +523,8 @@ namespace HylandBoost.UI
                 T("opt.inc_gc_ms.note"));
 
             Section(T("sec.streaming"));
-            CycleIntRow(T("opt.upload_slice.label"), HylandBoostConfig.AsyncUploadTimeSliceMs, new[] { 2, 4, 6, 8 },
-                new[] { "2 ms", "4 ms", "6 ms", "8 ms" }, T("opt.upload_slice.note"));
+            CycleIntRow(T("opt.upload_slice.label"), HylandBoostConfig.AsyncUploadTimeSliceMs, new[] { 2, 3, 4, 6, 8 },
+                new[] { "2 ms", "3 ms", "4 ms", "6 ms", "8 ms" }, T("opt.upload_slice.note"));
             CycleIntRow(T("opt.upload_buf.label"), HylandBoostConfig.AsyncUploadBufferMb, new[] { 4, 8, 16, 32 },
                 new[] { "4 MB", "8 MB", "16 MB", "32 MB" }, T("opt.upload_buf.note"));
 
@@ -573,7 +580,7 @@ namespace HylandBoost.UI
                 InfoRow(T("prof.snapshots"), F("prof.snapshots_val", DebugProfilerLogger.SnapshotCount, lastSnap));
                 GUILayout.Space(4f);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(T("prof.btn_dump"), _accentButtonStyle, GUILayout.MinWidth(240f), GUILayout.Height(26f), GUILayout.ExpandWidth(false)))
+                if (GUILayout.Button(T("prof.btn_dump"), _accentButtonStyle, FitWidth(T("prof.btn_dump"), _accentButtonStyle, 240f), GUILayout.Height(26f), GUILayout.ExpandWidth(false)))
                     DebugProfilerLogger.DumpFullProfile("MANUAL_UI");
                 GUILayout.EndHorizontal();
             }
@@ -640,7 +647,7 @@ namespace HylandBoost.UI
             GUILayout.FlexibleSpace();
             int idx = Array.IndexOf(values, entry.Value);
             string disp = idx >= 0 ? names[idx] : entry.Value.ToString(CultureInfo.InvariantCulture);
-            if (GUILayout.Button(disp, _buttonStyle, GUILayout.MinWidth(145f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(disp, _buttonStyle, FitWidth(disp, _buttonStyle, 145f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
             {
                 int nextIdx = (idx + 1) % values.Length;
                 entry.Value = values[nextIdx];
@@ -659,7 +666,7 @@ namespace HylandBoost.UI
             int idx = 0;
             for (int i = 0; i < values.Length; i++)
                 if (Mathf.Abs(values[i] - entry.Value) < 0.5f) { idx = i; break; }
-            if (GUILayout.Button(names[idx], _buttonStyle, GUILayout.MinWidth(145f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(names[idx], _buttonStyle, FitWidth(names[idx], _buttonStyle, 145f), GUILayout.Height(22f), GUILayout.ExpandWidth(false)))
             {
                 int nextIdx = (idx + 1) % values.Length;
                 entry.Value = values[nextIdx];
@@ -686,6 +693,11 @@ namespace HylandBoost.UI
         private static void ScheduleDebouncedAutoSave()
         {
             HylandBoostConfig.ActivePreset.Value = nameof(HylandPreset.Custom);
+            QueueApplyAndSave();
+        }
+
+        public static void QueueApplyAndSave()
+        {
             _pendingAutoSave = true;
             _autoSaveDueTime = Time.realtimeSinceStartup + 0.35f;
         }
