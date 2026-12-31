@@ -5,7 +5,7 @@
     <RootNamespace>HylandBoost</RootNamespace>
     <Product>Hyland Boost</Product>
     <Title>Hyland Boost</Title>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Authors>J1gno</Authors>
     <Description>Open-source FPS and smoothness booster for Schedule I (IL2CPP / MelonLoader) by J1gno. Works on NVIDIA, AMD, and Intel PCs with zero save-file changes.</Description>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>

@@ -89,7 +89,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Potato (Clean)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.1 by J1gno",
+            ["ui.subtitle"] = "v1.0.2 by J1gno",
             ["ui.autosaving"] = "Auto-saving...",
             ["ui.saved"] = "Saved!",
             ["ui.autosave_on"] = "Auto-save ON",
@@ -352,6 +352,10 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Save Safety",
             ["mmp.debug_note"] = "Off by default (zero background disk I/O). Enable only when collecting UserData/HylandBoost/debug.log for troubleshooting.",
             ["mmp.changelog"] =
+                "v1.0.2\n" +
+                "- Updated for ModManagerPlus 1.8.0: every setting now appears only once, in your language, in its window and its phone app.\n" +
+                "- Settings that were only in the F9 menu are now on the ModManagerPlus page too.\n" +
+                "\n" +
                 "v1.0.1\n" +
                 "- Updated for Schedule I 0.4.9.\n" +
                 "- Fixed the crash that broke the FPS counter and menu in English and most other languages.\n" +
@@ -425,7 +429,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Kartoffel (Sauber)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.1 von J1gno",
+            ["ui.subtitle"] = "v1.0.2 von J1gno",
             ["ui.autosaving"] = "Speichert...",
             ["ui.saved"] = "Gespeichert!",
             ["ui.autosave_on"] = "Auto-Speichern EIN",
@@ -688,6 +692,10 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Spielstand-Sicherheit",
             ["mmp.debug_note"] = "Standardmäßig deaktiviert (kein Hintergrund-I/O). Nur für UserData/HylandBoost/debug.log zur Fehleranalyse aktivieren.",
             ["mmp.changelog"] =
+                "v1.0.2\n" +
+                "- Angepasst an ModManagerPlus 1.8.0: Jede Einstellung erscheint im Fenster und in der Handy-App nur noch einmal und in deiner Sprache.\n" +
+                "- Einstellungen, die es nur im F9-Menü gab, stehen jetzt auch auf der ModManagerPlus-Seite.\n" +
+                "\n" +
                 "v1.0.1\n" +
                 "- Angepasst an Schedule I 0.4.9.\n" +
                 "- Absturz behoben, der FPS-Anzeige und Menü auf Deutsch und in den meisten anderen Sprachen lahmlegte.\n" +

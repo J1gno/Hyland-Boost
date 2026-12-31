@@ -23,7 +23,7 @@ namespace HylandBoost
 {
     public sealed class HylandBoostMod : MelonMod
     {
-        public const string Version = "1.0.1";
+        public const string Version = "1.0.2";
 
         private static bool _initialized;
         private static bool _headlessDisabled;
@@ -62,6 +62,8 @@ namespace HylandBoost
             ModCompat.DetectInstalledMods();
             DebugProfilerLogger.Initialize();
             _initialized = true;
+            // Before ModManagerPlus builds its settings list (late initialize), or it keeps the duplicates.
+            ModManagerPlusIntegration.TryRegister();
 
             LoggerInstance.Msg("==================================================");
             LoggerInstance.Msg($" Hyland Boost v{Version} by J1gno ({ModCompat.GpuVendorName} / IL2CPP / URP / Locale: {HylandLocalization.CurrentCode})");
@@ -74,7 +76,7 @@ namespace HylandBoost
         {
             if (_headlessDisabled || !_initialized) return;
             HylandLocalization.SyncFromGame(silent: true);
-            ModManagerPlusIntegration.TryRegister();
+            ModManagerPlusIntegration.RefreshTexts();
         }
 
         public override void OnPreferencesSaved()

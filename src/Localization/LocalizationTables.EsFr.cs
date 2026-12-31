@@ -61,7 +61,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Patata (Limpio)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.1 por J1gno",
+            ["ui.subtitle"] = "v1.0.2 por J1gno",
             ["ui.autosaving"] = "Guardando...",
             ["ui.saved"] = "¡Guardado!",
             ["ui.autosave_on"] = "Autoguardado SÍ",
@@ -324,6 +324,10 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Seguridad de partida",
             ["mmp.debug_note"] = "Desactivado por defecto (sin escritura en segundo plano). Actívalo solo para recopilar UserData/HylandBoost/debug.log.",
             ["mmp.changelog"] =
+                "v1.0.2\n" +
+                "- Actualizado para ModManagerPlus 1.8.0: cada ajuste aparece una sola vez, en tu idioma, en su ventana y en su app del teléfono.\n" +
+                "- Los ajustes que solo estaban en el menú F9 ahora también están en la página de ModManagerPlus.\n" +
+                "\n" +
                 "v1.0.1\n" +
                 "- Actualizado para Schedule I 0.4.9.\n" +
                 "- Corregido el error que rompía el contador de FPS y el menú en español y en la mayoría de los idiomas.\n" +
@@ -397,7 +401,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "Patate (Propre)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.1 par J1gno",
+            ["ui.subtitle"] = "v1.0.2 par J1gno",
             ["ui.autosaving"] = "Sauvegarde...",
             ["ui.saved"] = "Enregistré !",
             ["ui.autosave_on"] = "Sauvegarde auto OUI",
@@ -660,6 +664,10 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "Sécurité sauvegarde",
             ["mmp.debug_note"] = "Désactivé par défaut (zéro E/S en arrière-plan). Activez uniquement pour collecter UserData/HylandBoost/debug.log.",
             ["mmp.changelog"] =
+                "v1.0.2\n" +
+                "- Mis à jour pour ModManagerPlus 1.8.0 : chaque réglage n'apparaît plus qu'une fois, dans votre langue, dans sa fenêtre et son appli de téléphone.\n" +
+                "- Les réglages présents uniquement dans le menu F9 sont maintenant aussi sur la page ModManagerPlus.\n" +
+                "\n" +
                 "v1.0.1\n" +
                 "- Mis à jour pour Schedule I 0.4.9.\n" +
                 "- Correction du plantage qui cassait le compteur de FPS et le menu en français et dans la plupart des langues.\n" +

@@ -192,6 +192,9 @@ namespace HylandBoost.Core
             }
         }
 
+        // The page is registered before the game and ModManagerPlus know their language.
+        public static void RefreshTexts() => OnAnyLanguageChanged(null);
+
         private static void OnAnyLanguageChanged(string _)
         {
             if (IsRegistered && !_isRefreshing) _refreshPending = true;
@@ -365,7 +368,7 @@ namespace HylandBoost.Core
 
             object sPreset = Invoke(pOverview, "AddSection", "presets", L1("mmp.sec_presets"), L2("mmp.sec_presets"));
             Invoke(sPreset, "Layout", _layoutTwoCol);
-            object presetDrop = AddChoice(sPreset, "active_preset", "mmp.preset_label",
+            object presetDrop = AddChoice(sPreset, "active_preset", "mmp.preset_label", HylandBoostConfig.ActivePreset,
                 () =>
                 {
                     int idx = Array.FindIndex(PresetOptions, p => string.Equals(p, HylandBoostConfig.ActivePreset.Value, StringComparison.OrdinalIgnoreCase));
@@ -388,7 +391,7 @@ namespace HylandBoost.Core
             string[] langLabels1 = HylandLocalization.BuildLanguageOptionLabels(EffectiveLang());
             string[] langLabels2 = HylandLocalization.BuildLanguageOptionLabels(
                 HylandLocalization.IsAutoOverride(HylandBoostConfig.LanguageOverride?.Value) ? "de" : HylandLocalization.CurrentCode);
-            AddChoice(sPreset, "language_override", "lang.label",
+            AddChoice(sPreset, "language_override", "lang.label", HylandBoostConfig.LanguageOverride,
                 () =>
                 {
                     string cur = HylandBoostConfig.LanguageOverride.Value;
@@ -458,12 +461,17 @@ namespace HylandBoost.Core
             Invoke(sUrp, "Layout", _layoutTwoCol);
             AddToggle(sUrp, "srp_batcher", "opt.srp_batcher.label", HylandBoostConfig.ForceSrpBatcher, "opt.srp_batcher.note");
             AddToggle(sUrp, "dyn_batching", "opt.dyn_batching.label", HylandBoostConfig.EnableDynamicBatching, "opt.dyn_batching.note");
+            AddToggle(sUrp, "fast_srgb", "opt.fast_srgb.label", HylandBoostConfig.FastSrgbAndDiscardStore, "opt.fast_srgb.note");
             AddIntChoice(sUrp, "msaa", "opt.msaa.label", HylandBoostConfig.MsaaSamples, new[] { 1, 2, 4 },
                 new[] { L1("common.off"), "2x", "4x" }, new[] { L2("common.off"), "2x", "4x" }, "opt.msaa.note");
             AddIntChoice(sUrp, "camera_aa", "opt.camera_aa.label", HylandBoostConfig.CameraAaMode, new[] { -1, 0, 1, 2, 3 },
                 new[] { L1("common.game_default"), L1("common.off"), "FXAA", "SMAA", "TAA" },
                 new[] { L2("common.game_default"), L2("common.off"), "FXAA", "SMAA", "TAA" }, "opt.camera_aa.note");
             AddToggle(sUrp, "hdr", "opt.hdr.label", HylandBoostConfig.AllowHdr, "opt.hdr.note");
+            AddToggle(sUrp, "depth_tex", "opt.depth_tex.label", HylandBoostConfig.AllowDepthTexture, "opt.depth_tex.note");
+            AddToggle(sUrp, "opaque_tex", "opt.opaque_tex.label", HylandBoostConfig.AllowOpaqueTexture, "opt.opaque_tex.note");
+            AddIntChoiceLoc(sUrp, "opaque_down", "opt.opaque_down.label", HylandBoostConfig.OpaqueDownsampling, new[] { 0, 1, 2, 3 },
+                new[] { "common.down_none", "common.down_2x_bi", "common.down_4x_box", "common.down_4x_bi" }, "opt.opaque_down.note");
             AddSlider(sUrp, "lod_bias", "opt.lod_bias.label", HylandBoostConfig.LodBias, 0.35, 1.50, 0.05, "opt.lod_bias.note");
             AddIntChoiceLoc(sUrp, "max_lod", "opt.max_lod.label", HylandBoostConfig.MaximumLodLevel, new[] { 0, 1, 2 },
                 new[] { "common.lod_0", "common.lod_1", "common.lod_2" }, "opt.max_lod.note");
@@ -474,6 +482,7 @@ namespace HylandBoost.Core
                 new[] { "common.bone_1", "common.bone_2_rec", "common.bone_4" }, "opt.skin_weights.note");
             AddIntChoiceLoc(sUrp, "aniso", "opt.aniso.label", HylandBoostConfig.AnisotropicMode, new[] { 0, 1, 2 },
                 new[] { "common.off", "common.per_texture", "common.force_on" }, "opt.aniso.note");
+            AddToggle(sUrp, "refl_probes", "opt.refl_probes.label", HylandBoostConfig.RealtimeReflectionProbes, "opt.refl_probes.note");
 
             object sPost = Invoke(pQuality, "AddSection", "postfx", L1("sec.postfx"), L2("sec.postfx"));
             Invoke(sPost, "Layout", _layoutTwoCol);
@@ -500,9 +509,12 @@ namespace HylandBoost.Core
             AddIntChoiceLoc(sShad, "soft_shad", "opt.soft_shad.label", HylandBoostConfig.SoftShadowQualityLevel,
                 new[] { 0, 1, 2, 3 }, new[] { "common.off_hard", "common.low", "common.medium", "common.high" }, "opt.soft_shad.note");
             AddToggle(sShad, "add_light_shad", "opt.add_light_shad.label", HylandBoostConfig.EnableAdditionalLightShadows, "opt.add_light_shad.note");
+            AddIntChoice(sShad, "add_shad_res", "opt.add_shad_res.label", HylandBoostConfig.AdditionalShadowResolution,
+                new[] { 256, 512, 1024, 2048 }, new[] { "256", "512", "1024", "2048" }, new[] { "256", "512", "1024", "2048" }, "opt.add_shad_res.note");
             AddIntChoice(sShad, "max_add_lights", "opt.max_add_lights.label", HylandBoostConfig.MaxAdditionalLightsPerObject,
                 new[] { 0, 1, 2, 3, 4, 6, 8 }, new[] { "0", "1", "2", "3", "4", "6", "8" }, new[] { "0", "1", "2", "3", "4", "6", "8" }, "opt.max_add_lights.note");
             AddSlider(sShad, "opt_light_scale", "opt.opt_light_scale.label", HylandBoostConfig.OptimizedLightDistanceScale, 0.25, 1.0, 0.05, "opt.opt_light_scale.note");
+            AddSlider(sShad, "shad_lod_scale", "opt.shad_lod_scale.label", HylandBoostConfig.ShadowLodDistanceScale, 0.25, 1.0, 0.05, "opt.shad_lod_scale.note");
             AddToggle(sShad, "strip_small_shad", "opt.strip_small_shad.label", HylandBoostConfig.StripSmallPropShadows, "opt.strip_small_shad.note");
             AddSlider(sShad, "small_shad_rad", "opt.small_shad_rad.label", HylandBoostConfig.SmallPropShadowRadius, 0.10, 1.50, 0.05, "opt.small_shad_rad.note");
 
@@ -513,6 +525,7 @@ namespace HylandBoost.Core
             AddToggle(sCull, "spherical_cull", "opt.spherical_cull.label", HylandBoostConfig.EnableSphericalLayerCulling, "opt.spherical_cull.note");
             AddSlider(sCull, "far_clip", "opt.far_clip.label", HylandBoostConfig.FarClipDistance, 0, 900, 25, "opt.far_clip.note");
             AddSlider(sCull, "layer_cull_scale", "opt.layer_cull_scale.label", HylandBoostConfig.LayerCullScale, 0.35, 1.0, 0.05, "opt.layer_cull_scale.note");
+            AddToggle(sCull, "shadow_culler", "opt.shadow_culler.label", HylandBoostConfig.OptimizeShadowCasterCuller, "opt.shadow_culler.note");
             AddToggle(sCull, "disable_vlb", "opt.disable_vlb.label", HylandBoostConfig.DisableVolumetricBeams, "opt.disable_vlb.note");
             AddSlider(sCull, "vlb_dist", "opt.vlb_dist.label", HylandBoostConfig.VolumetricBeamCullDistance, 10, 120, 5, "opt.vlb_dist.note");
             AddToggle(sCull, "disable_vlb_dust", "opt.disable_vlb_dust.label", HylandBoostConfig.DisableVolumetricDust, "opt.disable_vlb_dust.note");
@@ -566,6 +579,13 @@ namespace HylandBoost.Core
             Invoke(sPreset, "PageLink", "link_cpu_debug", pCpu);
         }
 
+        // ModManagerPlus lists every visible preference again under "More settings", next to its element on our page.
+        // Mod Manager - Phone App has no such page and only shows visible preferences, so leave them alone when it is installed.
+        private static void HideDuplicate(object element, MelonPreferences_Entry entry)
+        {
+            if (element != null && !ModCompat.PhoneModManagerLoaded) entry.IsHidden = true;
+        }
+
         private static object AddToggle(object section, string id, string labelKey, MelonPreferences_Entry<bool> entry, string hintKey, params object[] labelArgs)
         {
             string l1 = labelArgs != null && labelArgs.Length > 0 ? F1(labelKey, labelArgs) : L1(labelKey);
@@ -584,6 +604,7 @@ namespace HylandBoost.Core
                 }));
             Invoke(el, "Applies", _appliesLive);
             Invoke(el, "Default", entry.DefaultValue);
+            HideDuplicate(el, entry);
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
@@ -603,15 +624,17 @@ namespace HylandBoost.Core
                 min, max, step);
             Invoke(el, "Applies", _appliesLive);
             Invoke(el, "Default", Math.Round(entry.DefaultValue, 3));
+            HideDuplicate(el, entry);
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
 
-        private static object AddChoice(object section, string id, string labelKey, Func<int> get, Action<int> set, string[] opts1, string[] opts2, string hintKey, int defaultIndex)
+        private static object AddChoice(object section, string id, string labelKey, MelonPreferences_Entry entry, Func<int> get, Action<int> set, string[] opts1, string[] opts2, string hintKey, int defaultIndex)
         {
             object el = Invoke(section, "Choice", id, L1(labelKey), L2(labelKey), get, set, opts1, opts2);
             Invoke(el, "Applies", _appliesLive);
             Invoke(el, "Default", Math.Max(0, defaultIndex));
+            HideDuplicate(el, entry);
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }
@@ -623,7 +646,7 @@ namespace HylandBoost.Core
 
         private static object AddIntChoice(object section, string id, string labelKey, MelonPreferences_Entry<int> entry, int[] values, string[] labels1, string[] labels2, string hintKey)
         {
-            return AddChoice(section, id, labelKey,
+            return AddChoice(section, id, labelKey, entry,
                 () =>
                 {
                     int idx = Array.IndexOf(values, entry.Value);
@@ -643,7 +666,7 @@ namespace HylandBoost.Core
 
         private static object AddFloatChoice(object section, string id, string labelKey, MelonPreferences_Entry<float> entry, float[] values, string[] labels1, string[] labels2, string hintKey)
         {
-            return AddChoice(section, id, labelKey,
+            return AddChoice(section, id, labelKey, entry,
                 () =>
                 {
                     for (int i = 0; i < values.Length; i++)
@@ -675,6 +698,7 @@ namespace HylandBoost.Core
                 }));
             Invoke(el, "Applies", _appliesLive);
             Invoke(el, "Default", entry.DefaultValue);
+            HideDuplicate(el, entry);
             if (!string.IsNullOrEmpty(hintKey)) Invoke(el, "Hint", L1(hintKey), L2(hintKey));
             return el;
         }

@@ -61,7 +61,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "最軽量 (クリーン)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.1 by J1gno",
+            ["ui.subtitle"] = "v1.0.2 by J1gno",
             ["ui.autosaving"] = "自動保存中...",
             ["ui.saved"] = "保存しました！",
             ["ui.autosave_on"] = "自動保存 オン",
@@ -324,6 +324,10 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "セーブ安全性",
             ["mmp.debug_note"] = "既定ではオフ（バックグラウンドI/Oなし）。問題報告用の debug.log を採取する時のみオンにしてください。",
             ["mmp.changelog"] =
+                "v1.0.2\n" +
+                "- ModManagerPlus 1.8.0 に対応。ウィンドウとスマホアプリで、各設定が選択中の言語で一度だけ表示されるようになりました。\n" +
+                "- F9メニューにしかなかった設定を ModManagerPlus のページにも追加。\n" +
+                "\n" +
                 "v1.0.1\n" +
                 "- Schedule I 0.4.9 に対応。\n" +
                 "- 英語をはじめ多くの言語でFPS表示とメニューが動作しなくなるエラーを修正。\n" +
@@ -397,7 +401,7 @@ namespace HylandBoost.Localization
             ["preset.potato_clean"] = "极简流畅 (清晰)",
 
             // Header, Tabs & Footer
-            ["ui.subtitle"] = "v1.0.1 作者 J1gno",
+            ["ui.subtitle"] = "v1.0.2 作者 J1gno",
             ["ui.autosaving"] = "自动保存中...",
             ["ui.saved"] = "已保存！",
             ["ui.autosave_on"] = "自动保存已开",
@@ -660,6 +664,10 @@ namespace HylandBoost.Localization
             ["mmp.info_save"] = "存档安全性",
             ["mmp.debug_note"] = "默认关闭（无后台磁盘读写）。仅在需要收集 UserData/HylandBoost/debug.log 排查问题时开启。",
             ["mmp.changelog"] =
+                "v1.0.2\n" +
+                "- 适配 ModManagerPlus 1.8.0：在其窗口和手机应用中，每项设置只显示一次，并使用你的语言。\n" +
+                "- 原先只在 F9 菜单中的设置现已加入 ModManagerPlus 页面。\n" +
+                "\n" +
                 "v1.0.1\n" +
                 "- 适配 Schedule I 0.4.9。\n" +
                 "- 修复了在英语等多数语言下 FPS 显示和菜单无法使用的错误。\n" +

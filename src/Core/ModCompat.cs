@@ -69,6 +69,10 @@ namespace HylandBoost.Core
                 HylandBoostMod.ApplyAllOptimizations();
         }
 
+        // By assembly: its melon is registered after ours, so DetectedPhoneModManager can miss it.
+        public static bool PhoneModManagerLoaded =>
+            Array.Exists(AppDomain.CurrentDomain.GetAssemblies(), a => a.GetName().Name == "ModManager&PhoneApp");
+
         public static void DetectInstalledMods()
         {
             var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

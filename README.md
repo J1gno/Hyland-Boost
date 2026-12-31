@@ -28,7 +28,7 @@ An open-source FPS and smoothness booster for **Schedule I** (named after Hyland
 
 ## Installation
 1. Install [MelonLoader](https://melonwiki.xyz/) into your **Schedule I** folder (`C:\Program Files (x86)\Steam\steamapps\common\Schedule I`) and launch the game once.
-2. Download `HylandBoost-v1.0.1.zip` and extract the `Mods` folder into your game root directory (next to `Schedule I.exe`).
+2. Download `HylandBoost-v1.0.2.zip` and extract the `Mods` folder into your game root directory (next to `Schedule I.exe`).
 3. Launch the game — **no S1API or extra mods required!**
 
 ## Controls
